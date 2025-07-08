@@ -1,0 +1,27 @@
+while IFS= read -r package_name; do
+  if [ -z "$package_name" ] || [ "${package_name:0:1}" = "#" ]; then
+    continue
+  fi
+  echo "Installing package: $package_name"
+  pip install "$package_name"
+done < "py_requirements.txt"
+
+export PYTHONPATH=$(pwd)
+cd test_lib
+python3 -m grpc_tools.protoc -I. --python_out=. --pyi_out=. --grpc_python_out=. cc_request.proto
+sed -i 's/import cc_request_pb2 as cc__request__pb2/import test_lib.cc_request_pb2 as cc__request__pb2/g' cc_request_pb2_grpc.py
+python3 -m grpc_tools.protoc -I. --python_out=. --pyi_out=. --grpc_python_out=. ds_request.proto
+sed -i 's/import ds_request_pb2 as ds__request__pb2/import test_lib.ds_request_pb2 as ds__request__pb2/g' ds_request_pb2_grpc.py
+python3 -m grpc_tools.protoc -I. --python_out=. --pyi_out=. --grpc_python_out=. log.proto
+sed -i 's/import log_pb2 as log__pb2/import test_lib.log_pb2 as log__pb2/g' log_pb2_grpc.py
+cd cpp_lib
+g++ -std=c++11 -shared -o lib.so lib.cpp -fPIC
+
+cd ../..
+
+if [ -n "$VIRTUAL_ENV" ]; then
+  # "Enabled python virtual environment"  
+  python3 setup.py install
+else
+  sudo python3 setup.py install
+fi

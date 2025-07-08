@@ -1,0 +1,6 @@
+# List of test files that are enabled when running run_tests.py
+# Comment test files to disable them
+tests:
+  - smoke_test.py
+  - cluster_rolling_upgrade.py
+  - cluster_scale_test.py

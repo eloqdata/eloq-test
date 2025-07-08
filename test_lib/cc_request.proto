@@ -1,0 +1,76 @@
+syntax="proto3";
+package txservice.remote;
+
+option cc_generic_services = true;
+
+message ClusterAddNodeGroupRequest {
+	repeated string host_list = 1;
+	repeated int32 port_list = 2;
+	string id = 3;
+}
+
+message ClusterRemoveNodeRequest
+{
+	string id = 1;
+    // case removing nodes from tail, please set "remove_node_count".
+    int32 remove_node_count = 2;
+    // case removing any nodes, please set "host_list" and "port_list".
+    repeated string host_list = 3;
+    repeated int32 port_list = 4;
+}
+
+enum ClusterScaleWriteLogResult
+{
+	SUCCESS = 0;
+	FAIL = 1;
+	UNKOWN = 2;
+}
+
+message ClusterScaleResponse{
+	ClusterScaleWriteLogResult result = 1;
+	string cluster_config = 2;
+}
+
+enum ClusterScaleStatus
+{
+    UNKNOWN = 0;
+    NOT_STARTED = 1;
+    IN_PROGRESS = 2;
+    FINISHED = 3;
+}
+
+message ClusterScaleStatusRequest
+{
+    string id = 1;
+}
+
+message ClusterScaleStatusResponse
+{
+    ClusterScaleStatus status = 1;
+}
+
+message GetClusterNodesRequest{
+}
+
+message GetClusterNodesResponse{
+	repeated string host_list = 1;
+	repeated int32 port_list = 2;
+	bool error = 3;
+}
+
+message NodeGroupAddPeersRequest
+{
+    uint32 ng_id = 1;
+    repeated string host_list = 2;
+    repeated int32 port_list = 3;
+    repeated bool is_candidate = 4;
+    string id = 5;
+}
+
+service CcRpcService {
+	rpc ClusterAddNodeGroup(ClusterAddNodeGroupRequest) returns (ClusterScaleResponse);
+	rpc ClusterRemoveNode(ClusterRemoveNodeRequest) returns (ClusterScaleResponse);
+	rpc CheckClusterScaleStatus(ClusterScaleStatusRequest) returns (ClusterScaleStatusResponse);
+	rpc GetClusterNodes(GetClusterNodesRequest) returns (GetClusterNodesResponse);
+	rpc NodeGroupAddPeers(NodeGroupAddPeersRequest) returns (ClusterScaleResponse);
+}

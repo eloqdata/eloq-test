@@ -1,0 +1,37 @@
+syntax = "proto3";
+package txlog;
+option cc_generic_services = true;
+
+import "google/protobuf/empty.proto";
+
+message AddPeerRequest {
+  repeated string ip = 1;
+  repeated uint32 port = 2;
+  uint32 log_group_id = 3;
+}
+
+message RemovePeerRequest {
+  repeated string ip = 1;
+  repeated uint32 port = 2;
+  uint32 log_group_id = 3;
+}
+
+message ChangePeersResponse {
+  bool success = 1;
+}
+
+message GetLogGroupConfigRequest {
+  uint32 log_group_id = 1;
+}
+
+message GetLogGroupConfigResponse {
+  bool error = 1;
+  repeated string ip = 2;
+  repeated uint32 port = 3;
+}
+
+service LogService {
+  rpc AddPeer(AddPeerRequest) returns (ChangePeersResponse);
+  rpc RemovePeer(RemovePeerRequest) returns (ChangePeersResponse);
+  rpc GetLogGroupConfig(GetLogGroupConfigRequest) returns (GetLogGroupConfigResponse);
+}

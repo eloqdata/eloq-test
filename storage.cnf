@@ -1,0 +1,33 @@
+eloq_keyspace_name=mono_test
+eloq_cass_hosts=127.0.0.1
+eloq_cass_port=9042
+
+#eloq_local_ip=127.0.0.1:8010
+#eloq_single_ip_list=127.0.0.1:8010
+#eloq_cluster_ip_list=127.0.0.1:8010,127.0.0.1:8020,127.0.0.1:8030
+
+# credentials does not matter if you are not running DynamoDB on AWS
+eloq_dynamodb_endpoint=http://127.0.0.1:9100
+eloq_aws_access_key_id=test
+eloq_aws_secret_key=test
+eloq_dynamodb_region=test
+
+### Now, read "eloq_keyspace_name" as "dynamodb_keyspace" on build config.
+#dynamodb_keyspace=mono_test
+
+#txlog_service_list=127.0.0.1:9000
+#txlog_group_replica_num=1
+
+# rocksdb_cloud store
+rocksdb_cloud_bucket_prefix=eloq-
+rocksdb_cloud_bucket_name=test
+rocksdb_cloud_s3_endpoint_url=http://127.0.0.1:9900
+aws_access_key_id=M7Hj1gUlie64wsaTm7C3
+aws_secret_key=EXnAzpAtz4MnPxeaVqZDICIDfk5KqdANkCdAK9GF
+
+# eloqstore
+eloqstore_worker_num=2
+eloqstore_data_path=eloqstore_data
+eloqstore_open_files_limit=1024
+
+

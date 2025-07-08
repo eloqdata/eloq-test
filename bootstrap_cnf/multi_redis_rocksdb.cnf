@@ -1,0 +1,23 @@
+# For multi-node cluster, we deploy log_service separately in follow example.
+
+#mono_redis_cluster1.cnf
+
+[local]
+ip=127.0.0.1
+port=7479
+core_number=2
+checkpoint_interval=86400
+node_memory_limit_mb=4000
+enable_data_store=true
+enable_wal=false
+eloq_data_path=multi_data
+event_dispatcher_num=1
+#auto_redirect=true
+
+[cluster]
+ip_port_list=127.0.0.1:7479,127.0.0.1:7579,127.0.0.1:7679
+# txlog_service_list=127.0.0.1:9000
+txlog_group_replica_num=3
+
+[store]
+#rocksdb_storage_path=runtime/rocksdb_data/data_0
