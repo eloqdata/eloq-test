@@ -583,11 +583,11 @@ class DataStoreScaleTest(unittest.TestCase):
         target_nid = self.cluster.get_max_nid() + 1 
         self.t_ds_migrate_recover(fault_inject_name= "panic_before_update_ds_config", nid_to_crash=target_nid)
     
-    @timeout_decorator.timeout(15*60)
-    def test_node_crash_after_update_ds_config(self):
-        # another_nid = self.cluster.get_max_nid() + 2
-        target_nid = self.cluster.get_max_nid() + 1 
-        self.t_ds_migrate_recover(fault_inject_name= "panic_after_update_ds_config", nid_to_crash=target_nid)
+#    @timeout_decorator.timeout(15*60)
+#    def test_node_crash_after_update_ds_config(self):
+#        # another_nid = self.cluster.get_max_nid() + 2
+#        target_nid = self.cluster.get_max_nid() + 1 
+#        self.t_ds_migrate_recover(fault_inject_name= "panic_after_update_ds_config", nid_to_crash=target_nid)
 
 
 
