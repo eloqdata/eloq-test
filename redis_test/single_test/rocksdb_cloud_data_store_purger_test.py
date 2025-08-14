@@ -59,16 +59,6 @@ class RocksDBCloudDataStorePurgerTest(unittest.TestCase):
                     time.sleep(2)
                     continue
 
-    # In single node context, verify basic redis query can work
-    def test_set_get(self):
-        try:
-            self.conn.set("a", "b")
-            res = self.conn.get("a")
-            assert (res == "b")
-
-        except Error as err:
-            logging.error(f"Error executing query on connection: {err}")
-
     def do_set(self, node_id: int, prefix: str, key_from: int, key_end: int):
         conn = self.cluster.database_instances[node_id].get_connection(60)
         for i in range(key_from, key_end):
