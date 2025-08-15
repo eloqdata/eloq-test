@@ -744,6 +744,7 @@ rocksdb_cloud_bucket_name={read_config(config_path, "rocksdb_cloud_bucket_name="
 rocksdb_cloud_s3_endpoint_url={read_config(config_path, "rocksdb_cloud_s3_endpoint_url=")}
 aws_access_key_id={read_config(config_path, "aws_access_key_id=")}
 aws_secret_key={read_config(config_path, "aws_secret_key=")}
+rocksdb_cloud_purger_periodicity_secs={read_config(config_path, "rocksdb_cloud_purger_periodicity_secs=")}
 """
         if not external_eloqdss_ip_port:
             if node_id == 1:
