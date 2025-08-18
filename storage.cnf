@@ -24,6 +24,7 @@ rocksdb_cloud_bucket_name=test
 rocksdb_cloud_s3_endpoint_url=http://127.0.0.1:9900
 aws_access_key_id=M7Hj1gUlie64wsaTm7C3
 aws_secret_key=EXnAzpAtz4MnPxeaVqZDICIDfk5KqdANkCdAK9GF
+rocksdb_cloud_purger_periodicity_secs=30
 
 # eloqstore
 eloqstore_worker_num=2

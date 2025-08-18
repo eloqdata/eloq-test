@@ -1,0 +1,17 @@
+**/__pycache__/
+util/
+build/
+*egg*/
+dist/
+*.swn
+*.swo
+runtime/
+test_lib/cc_request_pb*
+test_lib/ds_request_pb*
+test_lib/log_pb2*
+*.so
+.vscode*
+.idea
+my_env
+aws_sdk_*.log
+pyvenv
