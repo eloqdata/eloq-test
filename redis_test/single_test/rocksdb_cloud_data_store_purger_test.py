@@ -63,34 +63,52 @@ class RocksDBCloudDataStorePurgerTest(unittest.TestCase):
     def do_set(self, node_id: int, prefix: str, key_from: int, key_end: int):
         conn = self.cluster.database_instances[node_id].get_connection(60)
         for i in range(key_from, key_end):
-            # Generate larger text value for 1GB total data size with 500k rows
-            # Target: ~2KB per value (1GB / 500,000 = ~2048 bytes)
-            base_text = f"{prefix}_value{i}_"
-            # Create a pattern that repeats to reach target size
-            pattern = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdefghijklmnopqrstuvwxyz"
-            # Calculate how many repetitions needed for ~2KB
-            target_size = 1024
-            repetitions_needed = (target_size - len(base_text)) // len(pattern) + 1
-            large_value = base_text + pattern * repetitions_needed
-            # Trim to exact target size if needed
-            if len(large_value) > target_size:
-                large_value = large_value[:target_size]
+            large_value = self._generate_expected_value(prefix, i)
             conn.set(f"{prefix}_key{i}", large_value)
 
     def _generate_expected_value(self, prefix: str, i: int) -> str:
         """Generate the expected value for a given key index."""
         # Generate larger text value for 512MB total data size with 500k rows
-        # Target: ~1KB per value (512MB / 500,000 = ~2048 bytes)
+        # Target: ~1KB per value (512MB / 500,000 = ~1024 bytes)
         base_text = f"{prefix}_value{i}_"
-        # Create a pattern that repeats to reach target size
-        pattern = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdefghijklmnopqrstuvwxyz"
+        
+        # Create varied patterns to resist compression
+        # Use the key index to generate different but deterministic patterns
+        patterns = [
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdefghijklmnopqrstuvwxyz",
+            "ZYXWVUTSRQPONMLKJIHGFEDCBA9876543210zyxwvutsrqponmlkjihgfedcba",
+            "AaBbCcDdEeFfGgHhIiJjKkLlMmNnOoPpQqRrSsTtUuVvWwXxYyZz0123456789",
+            "9Z8Y7X6W5V4U3T2S1R0Q9P8O7N6M5L4K3J2I1H0G9F8E7D6C5B4A3Z2Y1X0W",
+            "Lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod",
+            "The quick brown fox jumps over the lazy dog 0123456789 ABCDEFGHIJ",
+            "Pack my box with five dozen liquor jugs and test data for purging",
+            "Sphinx of black quartz judge my vow and validate this test data"
+        ]
+        
+        # Select pattern based on key index to ensure variety
+        pattern = patterns[i % len(patterns)]
+        
+        # Add key-specific variations to make each value unique
+        key_suffix = f"_{i:06d}_{i*7:08x}_{i*13:08x}_"
+        
+        # Combine base text with key suffix
+        combined_base = base_text + key_suffix
+        
         # Calculate how many repetitions needed for ~1KB
         target_size = 1024
-        repetitions_needed = (target_size - len(base_text)) // len(pattern) + 1
-        large_value = base_text + pattern * repetitions_needed
+        repetitions_needed = (target_size - len(combined_base)) // len(pattern) + 1
+        
+        # Generate the value with repetitions
+        large_value = combined_base + pattern * repetitions_needed
+        
         # Trim to exact target size if needed
         if len(large_value) > target_size:
             large_value = large_value[:target_size]
+        
+        # Ensure minimum size by padding if needed
+        while len(large_value) < target_size:
+            large_value += f"_{i%10}"
+        
         return large_value
 
     def write_data(self, node_id: int, prefix: str, key_from: int, key_end: int,
@@ -110,12 +128,12 @@ class RocksDBCloudDataStorePurgerTest(unittest.TestCase):
         # Run purger command 2 times during data writing if requested
         if run_purger_during_write:
             # Wait for some data to be written, then run first purger
-            time.sleep(10)  # Give time for some data to be written
+            time.sleep(35)  # Give time for some data to be written
             logging.info("Running purger command #1 during data writing")
             self.run_purger_command()
             
             # Wait a bit more, then run second purger
-            time.sleep(30)  # Give time for more data to be written
+            time.sleep(70)  # Give time for more data to be written
             logging.info("Running purger command #2 during data writing")
             self.run_purger_command()
         
@@ -258,7 +276,8 @@ class RocksDBCloudDataStorePurgerTest(unittest.TestCase):
         logging.info("Starting nodes with purger disabled")
         self.start_all_nodes(run_purger=False)
         self.wait_connections_ready()
-        logging.info("Waiting 60 seconds for rocksdb compaction to be done")
+        logging.info("Waiting 70 seconds for rocksdb compaction to be done")
+        time.sleep(70)
         logging.info("Run eloq_purger_command to purge data")
         self.run_purger_command()
         logging.info("Checking all data in parallel after purger command")

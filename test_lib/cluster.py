@@ -1388,7 +1388,7 @@ class DatabaseInstance:
             script += f"{self.install_path}/bin/mysqld --defaults-file={self.cnf_path}  &> {log_path}&"
         elif self.dbtype == DBType.Redis:
             run_purger_str = "true" if run_purger else "false"
-            script += f"{self.install_path}/bin/eloqkv --config={self.cnf_path} --cmd_read_catalog={self.cmd_read_catalog} --rocksdb_cloud_run_purger={run_purger_str} --rocksdb_cloud_purger_periodicity_secs=30 --logtostderr=true &>> {log_path} &"
+            script += f"{self.install_path}/bin/eloqkv --config={self.cnf_path} --cmd_read_catalog={self.cmd_read_catalog} --rocksdb_cloud_run_purger={run_purger_str} --rocksdb_cloud_purger_periodicity_secs=35 --logtostderr=true &>> {log_path} &"
 
         self.log_path = log_path
         shell_path = f"{self.install_path}/start_instance_{self.node_id}.sh"
@@ -1406,7 +1406,7 @@ class DatabaseInstance:
                     pid_command = f"pgrep -n -f '{self.install_path}/bin/mysqld --defaults-file={self.cnf_path}'"
                 elif self.dbtype == DBType.Redis:
                     run_purger_str = "true" if run_purger else "false"
-                    pid_command = f"pgrep -n -f '{self.install_path}/bin/eloqkv --config={self.cnf_path} --cmd_read_catalog={self.cmd_read_catalog} --rocksdb_cloud_run_purger={run_purger_str} --rocksdb_cloud_purger_periodicity_secs=30 --logtostderr=true'"
+                    pid_command = f"pgrep -n -f '{self.install_path}/bin/eloqkv --config={self.cnf_path} --cmd_read_catalog={self.cmd_read_catalog} --rocksdb_cloud_run_purger={run_purger_str} --rocksdb_cloud_purger_periodicity_secs=35 --logtostderr=true'"
 
                 pid_output = subprocess.check_output(
                     ["bash", "-c", pid_command])
