@@ -1404,7 +1404,6 @@ class DatabaseInstance:
             eloqkv_cmd = f"{self.install_path}/bin/eloqkv --config={self.cnf_path} --cmd_read_catalog={self.cmd_read_catalog} --rocksdb_cloud_run_purger={run_purger_str} --rocksdb_cloud_purger_periodicity_secs=30 --logtostderr=true"
             if self.eloq_dss_branch_name:
                 eloqkv_cmd += f" --eloq_dss_branch_name={self.eloq_dss_branch_name}"
-            eloqkv_cmd += f" "
             script += f"{eloqkv_cmd} &>> {log_path} &"
 
         self.log_path = log_path
