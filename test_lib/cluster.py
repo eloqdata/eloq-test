@@ -119,6 +119,9 @@ class EloqkvConfig:
         # nodes ip-port to start
         self.nodes_to_start = [("127.0.0.1", 6379)]
         self.cmd_read_catalog:bool = True
+        
+        # branch/snapshot support
+        self.eloq_dss_branch_name = None
 
 
 def get_config_name(num_nodes, dbtype: DBType, store: KVStore):
@@ -510,14 +513,14 @@ class EloqDssRocksdbCloudS3Storage(Storage):
         errors = self.client.remove_objects(self.bucket_name,del_objects)
         for e in errors:
             raise e
-        
+
         del_objects =[minio.deleteobjects.DeleteObject(x.object_name)
                          for x in self.client.list_objects(self.bucket_name,
                                                          prefix="rocksdb_cloud/", recursive=True)]
         errors = self.client.remove_objects(self.bucket_name,del_objects)
         for e in errors:
             raise e
-        
+
         self.client.remove_bucket(self.bucket_name)
         logging.info(f"rocksdbcloud bucket#{self.bucket_name} has been cleaned up.")
         
@@ -912,6 +915,11 @@ txlog_service_list={config.txlog_service_list}
 txlog_group_replica_num={config.txlog_group_replica_num}
 max_standby_lag={config.max_standby_lag}
 """
+        
+        # Add branch name if specified
+        if hasattr(config, 'eloq_dss_branch_name') and config.eloq_dss_branch_name:
+            contents += f"\n[eloqdss]\n"
+            contents += f"eloq_dss_branch_name={config.eloq_dss_branch_name}\n"
 
         if store == KVStore.Rocksdb:
             store_cfg = f"""
@@ -1079,7 +1087,7 @@ eloq_store_open_files_limit={open_files_limit}
 class MonoCluster:
     def __init__(self, install_path, num_nodes, test_root_dir, store: KVStore, dbtype: DBType,
                  setup_config: EloqkvConfig = None, external_eloqdss_ip_port=None, 
-                 enable_wal=True, enable_kv=True):
+                 enable_wal=True, enable_kv=True, eloq_dss_branch_name=None):
         self.install_path = install_path
         self.num_nodes = num_nodes
         self.database_instances = {}
@@ -1095,6 +1103,7 @@ class MonoCluster:
         self.external_eloqdss_ip_port = external_eloqdss_ip_port
         self.enable_wal = enable_wal
         self.enable_kv = enable_kv
+        self.eloq_dss_branch_name = eloq_dss_branch_name
 
         if dbtype == DBType.Mariadb:
             build_mysql_configs(self.test_root_dir, self.runtime_dir,
@@ -1151,6 +1160,7 @@ class MonoCluster:
                 self.test_root_dir,
                 self.dbtype,
                 self.cmd_read_catalog,
+                self.eloq_dss_branch_name,
             )
             new_ins.start()
             self.database_instances[i] = new_ins
@@ -1231,6 +1241,7 @@ class MonoCluster:
                 self.test_root_dir,
                 self.dbtype,
                 self.cmd_read_catalog,
+                self.eloq_dss_branch_name,
             )
             for cnf in custom_config:
                 new_ins.set_config(
@@ -1284,6 +1295,7 @@ class MonoCluster:
             self.test_root_dir,
             self.dbtype,
             self.cmd_read_catalog,
+            self.eloq_dss_branch_name,
         )
         for cnf in custom_config:
             new_ins.set_config(
@@ -1331,7 +1343,7 @@ class MonoCluster:
 
 
 class DatabaseInstance:
-    def __init__(self, cnf_path, node_id, install_path, test_root_dir, dbtype: DBType, cmd_read_catalog=True):
+    def __init__(self, cnf_path, node_id, install_path, test_root_dir, dbtype: DBType, cmd_read_catalog=True, eloq_dss_branch_name=None):
         self.cnf_path = cnf_path
         self.node_id = node_id
         self.conns = []
@@ -1354,6 +1366,7 @@ class DatabaseInstance:
         self.test_user = "test_user"
         self.save_log_time = 0
         self.cmd_read_catalog = "true" if cmd_read_catalog else "false"
+        self.eloq_dss_branch_name = eloq_dss_branch_name
         self.pid = -1
 
     # Warning: this function doesn't check the correctness
@@ -1387,7 +1400,10 @@ class DatabaseInstance:
         if self.dbtype == DBType.Mariadb:
             script += f"{self.install_path}/bin/mysqld --defaults-file={self.cnf_path}  &> {log_path}&"
         elif self.dbtype == DBType.Redis:
-            script += f"{self.install_path}/bin/eloqkv --config={self.cnf_path} --cmd_read_catalog={self.cmd_read_catalog} --logtostderr=true &>> {log_path} &"
+            eloqkv_cmd = f"{self.install_path}/bin/eloqkv --config={self.cnf_path} --cmd_read_catalog={self.cmd_read_catalog} --logtostderr=true"
+            if self.eloq_dss_branch_name:
+                eloqkv_cmd += f" --eloq_dss_branch_name={self.eloq_dss_branch_name}"
+            script += f"{eloqkv_cmd} &>> {log_path} &"
 
         self.log_path = log_path
         shell_path = f"{self.install_path}/start_instance_{self.node_id}.sh"
@@ -1404,7 +1420,10 @@ class DatabaseInstance:
                 if self.dbtype == DBType.Mariadb:
                     pid_command = f"pgrep -n -f '{self.install_path}/bin/mysqld --defaults-file={self.cnf_path}'"
                 elif self.dbtype == DBType.Redis:
-                    pid_command = f"pgrep -n -f '{self.install_path}/bin/eloqkv --config={self.cnf_path} --cmd_read_catalog={self.cmd_read_catalog} --logtostderr=true'"
+                    eloqkv_pattern = f"{self.install_path}/bin/eloqkv --config={self.cnf_path} --cmd_read_catalog={self.cmd_read_catalog} --logtostderr=true"
+                    if self.eloq_dss_branch_name:
+                        eloqkv_pattern += f" --eloq_dss_branch_name={self.eloq_dss_branch_name}"
+                    pid_command = f"pgrep -n -f '{eloqkv_pattern}'"
 
                 pid_output = subprocess.check_output(
                     ["bash", "-c", pid_command])
@@ -1454,7 +1473,10 @@ class DatabaseInstance:
             if self.dbtype == DBType.Mariadb:
                 pid_command = f"pgrep -f '{self.install_path}/bin/mysqld --defaults-file={self.cnf_path}'"
             elif self.dbtype == DBType.Redis:
-                pid_command = f"pgrep -f '{self.install_path}/bin/eloqkv --config={self.cnf_path} --logtostderr=true'"
+                eloqkv_pattern = f"{self.install_path}/bin/eloqkv --config={self.cnf_path} --logtostderr=true"
+                if self.eloq_dss_branch_name:
+                    eloqkv_pattern += f" --eloq_dss_branch_name={self.eloq_dss_branch_name}"
+                pid_command = f"pgrep -f '{eloqkv_pattern}'"
 
             pid_output = subprocess.check_output(["bash", "-c", pid_command])
             self.pid = int(pid_output.strip())
