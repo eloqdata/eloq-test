@@ -3,7 +3,7 @@ while IFS= read -r package_name; do
     continue
   fi
   echo "Installing package: $package_name"
-  pip install "$package_name"
+  pip3 install "$package_name"
 done < "py_requirements.txt"
 
 export PYTHONPATH=$(pwd)

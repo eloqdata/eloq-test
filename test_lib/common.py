@@ -363,12 +363,13 @@ def test_run(case: unittest.TestCase, test_root_dir, need_start_eloqdss_server =
 
 def setup_common(case: unittest.TestCase, test_root_dir,
                  txlog_service_list: str = None, txlog_replica_num: int = 0,
-                 enable_wal=True, enable_kv=True):
+                 enable_wal=True, enable_kv=True, eloq_dss_branch_name=None):
     setup_config = case.setup_config if hasattr(
         case, "setup_config") else None
     case.test_root_dir = test_root_dir
     case.enable_wal = enable_wal
     case.enable_kv = enable_kv
+    case.eloq_dss_branch_name = eloq_dss_branch_name
 
     # start eloqdss server
     if case.eloqdss_instance is not None and not case.eloqdss_instance.check_started():
@@ -411,7 +412,8 @@ def setup_common(case: unittest.TestCase, test_root_dir,
             setup_config,
             external_eloqdss_ip_port=case.external_eloqdss_ip_port,
             enable_wal=case.enable_wal,
-            enable_kv=case.enable_kv
+            enable_kv=case.enable_kv,
+            eloq_dss_branch_name=eloq_dss_branch_name
         )
         case.cluster.start_cluster()
 
