@@ -1392,7 +1392,7 @@ class DatabaseInstance:
         with open(config_path, "w") as f:
             f.writelines(config_lines)
 
-    def start(self):
+    def start(self, run_purger=True):
         # Write the shell to start mysqld
         script = f"export LD_LIBRARY_PATH={self.install_path}/lib\n"
         log_path = f"{self.runtime_dir}/node{self.node_id}_log"
@@ -1400,7 +1400,8 @@ class DatabaseInstance:
         if self.dbtype == DBType.Mariadb:
             script += f"{self.install_path}/bin/mysqld --defaults-file={self.cnf_path}  &> {log_path}&"
         elif self.dbtype == DBType.Redis:
-            eloqkv_cmd = f"{self.install_path}/bin/eloqkv --config={self.cnf_path} --cmd_read_catalog={self.cmd_read_catalog} --logtostderr=true"
+            run_purger_str = "true" if run_purger else "false"
+            eloqkv_cmd = f"{self.install_path}/bin/eloqkv --config={self.cnf_path} --cmd_read_catalog={self.cmd_read_catalog} --rocksdb_cloud_run_purger={run_purger_str} --rocksdb_cloud_purger_periodicity_secs=30 --logtostderr=true"
             if self.eloq_dss_branch_name:
                 eloqkv_cmd += f" --eloq_dss_branch_name={self.eloq_dss_branch_name}"
             script += f"{eloqkv_cmd} &>> {log_path} &"
@@ -1420,7 +1421,8 @@ class DatabaseInstance:
                 if self.dbtype == DBType.Mariadb:
                     pid_command = f"pgrep -n -f '{self.install_path}/bin/mysqld --defaults-file={self.cnf_path}'"
                 elif self.dbtype == DBType.Redis:
-                    eloqkv_pattern = f"{self.install_path}/bin/eloqkv --config={self.cnf_path} --cmd_read_catalog={self.cmd_read_catalog} --logtostderr=true"
+                    run_purger_str = "true" if run_purger else "false"
+                    eloqkv_pattern = f"{self.install_path}/bin/eloqkv --config={self.cnf_path} --cmd_read_catalog={self.cmd_read_catalog} --rocksdb_cloud_run_purger={run_purger_str} --rocksdb_cloud_purger_periodicity_secs=30 --logtostderr=true"
                     if self.eloq_dss_branch_name:
                         eloqkv_pattern += f" --eloq_dss_branch_name={self.eloq_dss_branch_name}"
                     pid_command = f"pgrep -n -f '{eloqkv_pattern}'"
@@ -1695,7 +1697,7 @@ class DatabaseInstance:
             self.wait_until_crash(try_kill=True)
         self.pid = -1
 
-    def restart(self):
+    def restart(self, run_purger=True):
         self.stop()
         # Make sure it's killed before we restart
         retry_num = 10
@@ -1709,7 +1711,7 @@ class DatabaseInstance:
                 )
             time.sleep(1)
 
-        self.start()
+        self.start(run_purger=run_purger)
 
     def wait_until_crash(self, try_kill=False):
         timeout = 300
