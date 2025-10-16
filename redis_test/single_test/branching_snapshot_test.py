@@ -161,6 +161,61 @@ class BranchingSnapshotTest(unittest.TestCase):
         self.branch_name = branch_name
         self.start_all_nodes()
     
+    def run_purger_command(self):
+        """Run eloq_purger_command_s3 with parameters from configuration file."""
+        # Read configuration from storage.cnf
+        storage_cnf_path = f"{self.test_root_dir}/storage.cnf"
+        
+        bucket_prefix = read_config(storage_cnf_path, "rocksdb_cloud_bucket_prefix=")
+        bucket_name = read_config(storage_cnf_path, "rocksdb_cloud_bucket_name=")
+        s3_endpoint = read_config(storage_cnf_path, "rocksdb_cloud_s3_endpoint_url=")
+        try:
+            object_path = read_config(storage_cnf_path, "rocksdb_cloud_object_path=")
+        except:
+            object_path = None
+        if object_path is None:
+            object_path = f"rocksdb_cloud"
+        aws_access_key = read_config(storage_cnf_path, "aws_access_key_id=")
+        aws_secret_key = read_config(storage_cnf_path, "aws_secret_key=")
+        
+        # Construct S3 URL: endpoint/bucket_prefix+bucket_name/dss/
+        s3_url = f"{s3_endpoint}/{bucket_prefix}{bucket_name}/{object_path}/"
+        
+        # Build the command
+        # make sure eloq_purger_command_s3 is in the path
+        # in the docker container, the path is /usr/local/bin/eloq_purger_command_s3
+        command = [
+            f"eloq_purger_command_s3",
+            f"--s3_url={s3_url}",
+            f"--aws_access_key={aws_access_key}",
+            f"--aws_secret_key={aws_secret_key}",
+            f"--cloudmanifest_retention_ms=10000" # 10 seconds for quick test for cloud manifest purger
+        ]
+        
+        logging.info(f"Running purger command: {' '.join(command)}")
+        
+        # Execute the command
+        try:
+            result = subprocess.run(command, capture_output=True, text=True, timeout=300)
+            if result.returncode == 0:
+                logging.info("Purger command executed successfully")
+                if result.stdout:
+                    logging.info(f"Purger stdout: {result.stdout}")
+                    logging.info(f"Purger stderr: {result.stderr}")
+                    # print the content of the file eloq_purger_log/LOG
+                    with open("eloq_purger_log/LOG", "r") as f:
+                        logging.info(f"Purger log: {f.read()}")
+            else:
+                logging.error(f"Purger command failed with return code {result.returncode}")
+                if result.stderr:
+                    logging.error(f"Purger stderr: {result.stderr}")
+                if result.stdout:
+                    logging.error(f"Purger stdout: {result.stdout}")
+        except subprocess.TimeoutExpired:
+            logging.error("Purger command timed out after 5 minutes")
+        except Exception as e:
+            logging.error(f"Error running purger command: {e}")
+
     def test_branching_and_snapshot_flow(self):
         """Test the complete branching and snapshot flow"""
         try:
@@ -182,6 +237,9 @@ class BranchingSnapshotTest(unittest.TestCase):
             
             # Wait for checkpoint
             self.wait_for_checkpoint(30)
+
+            # step 2.5: Run purger command to clean up old cloud manifests
+            self.run_purger_command()
             
             # Shutdown
             self.stop_all_nodes()
@@ -214,6 +272,9 @@ class BranchingSnapshotTest(unittest.TestCase):
             
             # Wait for checkpoint
             self.wait_for_checkpoint(30)
+
+            # step 5.5: Run purger command to clean up old cloud manifests
+            self.run_purger_command()
             
             # Shutdown
             self.stop_all_nodes()
