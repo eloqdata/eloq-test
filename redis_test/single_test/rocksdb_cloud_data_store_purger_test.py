@@ -213,7 +213,8 @@ class RocksDBCloudDataStorePurgerTest(unittest.TestCase):
             f"eloq_purger_command_s3",
             f"--s3_url={s3_url}",
             f"--aws_access_key={aws_access_key}",
-            f"--aws_secret_key={aws_secret_key}"
+            f"--aws_secret_key={aws_secret_key}",
+            f"--cloudmanifest_retention_ms=10000" # 10 seconds for quick test for cloud manifest purger
         ]
         
         logging.info(f"Running purger command: {' '.join(command)}")
