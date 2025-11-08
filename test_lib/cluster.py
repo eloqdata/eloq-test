@@ -569,7 +569,8 @@ class EloqDssEloqStoreStorage(Storage):
 
 def bootstrap(install_path, num_nodes, test_root_dir, store: KVStore, dbtype: DBType,
               external_eloqdss_ip_port: str = None, ip_port_list: str = None,
-              standby_ip_port_list: str = None, voter_ip_port_list: str = None):
+              standby_ip_port_list: str = None, voter_ip_port_list: str = None,
+              use_inprocess_eloqdss: bool = False):
     runtime_dir = f"{test_root_dir}/runtime"
     # Clear logs
     data_path0 = f"{runtime_dir}/test_data/datafarm0"
@@ -586,7 +587,14 @@ def bootstrap(install_path, num_nodes, test_root_dir, store: KVStore, dbtype: DB
 
     # bootstrap
     logging.info("Bootstrapping")
-    config0_name = get_config_name(num_nodes, dbtype, store)
+    logging.info(f"ip_port_list: {ip_port_list}")
+    # Calculate number of nodes from ip_port_list if provided
+    if ip_port_list:
+        nodes_from_ip_port_list = len([x for x in ip_port_list.split(',') if x.strip()])
+    else:
+        nodes_from_ip_port_list = num_nodes
+    logging.info(f"nodes_from_ip_port_list: {nodes_from_ip_port_list}")
+    config0_name = get_config_name(nodes_from_ip_port_list, dbtype, store)
     config0_path = f"{test_root_dir}/bootstrap_cnf/{config0_name}"
     log_path = f"{runtime_dir}/install_log.log"
     script = f"export LD_LIBRARY_PATH={install_path}/lib/\n"
@@ -616,7 +624,20 @@ def bootstrap(install_path, num_nodes, test_root_dir, store: KVStore, dbtype: DB
             extra_cmd_config += f" --rocksdb_storage_path={rocksdb_data0_path}"
         elif store == KVStore.EloqDssRocksdbCloudS3 or store == KVStore.EloqDssEloqStore:
             extra_cmd_config += f" --eloq_data_path={data_path0}"
-            if external_eloqdss_ip_port:
+            if use_inprocess_eloqdss and store == KVStore.EloqDssRocksdbCloudS3:
+                # Read S3 parameters from bootstrap config file
+                rocksdb_cloud_bucket_prefix = read_config(config0_path, "rocksdb_cloud_bucket_prefix=")
+                rocksdb_cloud_bucket_name = read_config(config0_path, "rocksdb_cloud_bucket_name=")
+                rocksdb_cloud_s3_endpoint_url = read_config(config0_path, "rocksdb_cloud_s3_endpoint_url=")
+                aws_access_key_id = read_config(config0_path, "aws_access_key_id=")
+                aws_secret_key = read_config(config0_path, "aws_secret_key=")
+                
+                extra_cmd_config += f" --rocksdb_cloud_bucket_prefix={rocksdb_cloud_bucket_prefix}"
+                extra_cmd_config += f" --rocksdb_cloud_bucket_name={rocksdb_cloud_bucket_name}"
+                extra_cmd_config += f" --rocksdb_cloud_s3_endpoint_url={rocksdb_cloud_s3_endpoint_url}"
+                extra_cmd_config += f" --aws_access_key_id={aws_access_key_id}"
+                extra_cmd_config += f" --aws_secret_key={aws_secret_key}"
+            elif external_eloqdss_ip_port:
                 extra_cmd_config += f" --eloq_dss_peer_node={external_eloqdss_ip_port}"
 
         script += f"{install_path}/bin/eloqkv --config={config0_path} {extra_cmd_config} --logtostderr=true --bootstrap=true &>> {log_path}"
@@ -937,7 +958,9 @@ aws_access_key_id={read_config(config_path, "aws_access_key_id=")}
 aws_secret_key={read_config(config_path, "aws_secret_key=")}
 """
             if not external_eloqdss_ip_port:
-                assert(False)
+                # For standby tests with in-process data store service, don't add eloq_dss_peer_node
+                # Store parameters will be added as command-line arguments when starting eloqkv
+                store_cfg += "\n"
             else:
                 store_cfg += "\n"
                 store_cfg += f"eloq_dss_peer_node={external_eloqdss_ip_port}"
@@ -1400,8 +1423,37 @@ class DatabaseInstance:
         if self.dbtype == DBType.Mariadb:
             script += f"{self.install_path}/bin/mysqld --defaults-file={self.cnf_path}  &> {log_path}&"
         elif self.dbtype == DBType.Redis:
+            extra_store_params = ""
+            try:
+                # Check if config has store section with rocksdb_cloud parameters but no eloq_dss_peer_node
+                with open(self.cnf_path, "r") as f:
+                    config_content = f.read()
+                    has_rocksdb_cloud = "rocksdb_cloud_bucket_prefix" in config_content
+                    has_eloq_dss_peer = "eloq_dss_peer_node" in config_content
+                    
+                    if has_rocksdb_cloud and not has_eloq_dss_peer:
+                        # Read store parameters from bootstrap config file
+                        bootstrap_config_name = redis_single_eloqdss_rocksdb_cloud_s3_config_name
+                        bootstrap_config_path = f"{self.test_root_dir}/bootstrap_cnf/{bootstrap_config_name}"
+                        
+                        if os.path.exists(bootstrap_config_path):
+                            rocksdb_cloud_bucket_prefix = read_config(bootstrap_config_path, "rocksdb_cloud_bucket_prefix=")
+                            rocksdb_cloud_bucket_name = read_config(bootstrap_config_path, "rocksdb_cloud_bucket_name=")
+                            rocksdb_cloud_s3_endpoint_url = read_config(bootstrap_config_path, "rocksdb_cloud_s3_endpoint_url=")
+                            aws_access_key_id = read_config(bootstrap_config_path, "aws_access_key_id=")
+                            aws_secret_key = read_config(bootstrap_config_path, "aws_secret_key=")
+                            
+                            extra_store_params = f" --rocksdb_cloud_bucket_prefix={rocksdb_cloud_bucket_prefix}"
+                            extra_store_params += f" --rocksdb_cloud_bucket_name={rocksdb_cloud_bucket_name}"
+                            extra_store_params += f" --rocksdb_cloud_s3_endpoint_url={rocksdb_cloud_s3_endpoint_url}"
+                            extra_store_params += f" --aws_access_key_id={aws_access_key_id}"
+                            extra_store_params += f" --aws_secret_key={aws_secret_key}"
+            except Exception as e:
+                # If we can't read the parameters, continue without them
+                logging.warning(f"Could not read store parameters from bootstrap config: {e}")
+            
             run_purger_str = "true" if run_purger else "false"
-            eloqkv_cmd = f"{self.install_path}/bin/eloqkv --config={self.cnf_path} --cmd_read_catalog={self.cmd_read_catalog} --rocksdb_cloud_run_purger={run_purger_str} --rocksdb_cloud_purger_periodicity_secs=30 --logtostderr=true"
+            eloqkv_cmd = f"{self.install_path}/bin/eloqkv --config={self.cnf_path} --cmd_read_catalog={self.cmd_read_catalog} --rocksdb_cloud_run_purger={run_purger_str} --rocksdb_cloud_purger_periodicity_secs=30 {extra_store_params} --logtostderr=true"
             if self.eloq_dss_branch_name:
                 eloqkv_cmd += f" --eloq_dss_branch_name={self.eloq_dss_branch_name}"
             script += f"{eloqkv_cmd} &>> {log_path} &"

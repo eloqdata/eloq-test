@@ -91,6 +91,7 @@ if __name__ == "__main__":
 
     single_test_dir = ""
     multi_test_dir = ""
+    standby_test_dir = ""
     if dbtype_enum == DBType.Mariadb:
         single_test_dir = "mysql_test/single_test"
         multi_test_dir = "mysql_test/multi_test"
@@ -98,6 +99,7 @@ if __name__ == "__main__":
         assert (dbtype_enum == DBType.Redis)
         single_test_dir = "redis_test/single_test"
         multi_test_dir = "redis_test/multi_test"
+        standby_test_dir = "redis_test/standby_test"
 
     try:
         eloqdss_instance=None
@@ -116,7 +118,8 @@ if __name__ == "__main__":
                 test_root_dir,
                 storage_enum,
                 dbtype_enum,
-                external_eloqdss_ip_port
+                external_eloqdss_ip_port,
+                use_inprocess_eloqdss=False
             )
             
             # stop after bootstrap
@@ -143,7 +146,8 @@ if __name__ == "__main__":
                 test_root_dir,
                 storage_enum,
                 dbtype_enum,
-                external_eloqdss_ip_port
+                external_eloqdss_ip_port,
+                use_inprocess_eloqdss=False
             )
 
             # stop after bootstrap
@@ -173,7 +177,8 @@ if __name__ == "__main__":
                 test_root_dir,
                 storage_enum,
                 dbtype_enum,
-                external_eloqdss_ip_port
+                external_eloqdss_ip_port,
+                use_inprocess_eloqdss=False
             )
 
             # stop after bootstrap
@@ -204,7 +209,8 @@ if __name__ == "__main__":
                 test_root_dir,
                 storage_enum,
                 dbtype_enum,
-                external_eloqdss_ip_port
+                external_eloqdss_ip_port,
+                use_inprocess_eloqdss=False
             )
 
             # stop after bootstrap
@@ -213,6 +219,45 @@ if __name__ == "__main__":
                 eloqdss_instance.wait_until_crash()
 
             run_by_dir(multi_test_dir)
+
+            # clean storage
+            if eloqdss_instance:
+                eloqdss_instance.wait_until_crash()
+                eloqdss_instance.clean_up()
+            storage_engine.clean_up()
+
+        elif parsed_args.group == "standby":
+            if dbtype_enum != DBType.Redis:
+                raise RuntimeError("Standby tests are only supported for Redis")
+            
+            # For standby tests with EloqDssRocksdbCloudS3, use in-process data store service (no eloqdss_instance needed)
+            # For EloqDssEloqStore, we still need to start eloqdss_instance
+            use_inprocess_eloqdss = storage_enum == KVStore.EloqDssRocksdbCloudS3
+            if storage_enum == KVStore.EloqDssEloqStore:
+                # before bootstrap, must start eloqdss-server
+                eloqdss_instance = EloqDssInstance(parsed_args.install_path, test_root_dir, storage_enum)
+                external_eloqdss_ip_port = "127.0.0.1:9100"
+                eloqdss_instance.start()
+                eloqdss_instance.wait_connected()
+            elif use_inprocess_eloqdss:
+                external_eloqdss_ip_port = None
+
+            bootstrap(
+                parsed_args.install_path,
+                3,
+                test_root_dir,
+                storage_enum,
+                dbtype_enum,
+                external_eloqdss_ip_port,
+                use_inprocess_eloqdss=use_inprocess_eloqdss
+            )
+
+            # stop after bootstrap
+            if eloqdss_instance:
+                eloqdss_instance.stop()
+                eloqdss_instance.wait_until_crash()
+
+            run_by_dir(standby_test_dir)
 
             # clean storage
             if eloqdss_instance:
