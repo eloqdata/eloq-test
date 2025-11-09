@@ -1474,7 +1474,7 @@ class DatabaseInstance:
                     pid_command = f"pgrep -n -f '{self.install_path}/bin/mysqld --defaults-file={self.cnf_path}'"
                 elif self.dbtype == DBType.Redis:
                     run_purger_str = "true" if run_purger else "false"
-                    eloqkv_pattern = f"{self.install_path}/bin/eloqkv --config={self.cnf_path} --cmd_read_catalog={self.cmd_read_catalog} --rocksdb_cloud_run_purger={run_purger_str} --rocksdb_cloud_purger_periodicity_secs=30 --logtostderr=true"
+                    eloqkv_pattern = f"{self.install_path}/bin/eloqkv --config={self.cnf_path} --cmd_read_catalog={self.cmd_read_catalog} --rocksdb_cloud_run_purger={run_purger_str} --rocksdb_cloud_purger_periodicity_secs=30{extra_store_params} --logtostderr=true"
                     if self.eloq_dss_branch_name:
                         eloqkv_pattern += f" --eloq_dss_branch_name={self.eloq_dss_branch_name}"
                     pid_command = f"pgrep -n -f '{eloqkv_pattern}'"
