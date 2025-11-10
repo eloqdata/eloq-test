@@ -249,6 +249,7 @@ if __name__ == "__main__":
                 storage_enum,
                 dbtype_enum,
                 external_eloqdss_ip_port,
+                ip_port_list="127.0.0.1:7479",
                 use_inprocess_eloqdss=use_inprocess_eloqdss
             )
 

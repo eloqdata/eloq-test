@@ -54,7 +54,7 @@ if __name__ == "__main__":
     test_prep(StandbyTestWithWalAndCass, test_root_dir,
               file_name, num_nodes=node_count)
 
-    if not StandbyTestWithWalAndCass.storage.is_shared():
-        print("skip this test for storage is non-shared")
+    if StandbyTestWithWalAndCass.storage != KVStore.Cassandra:
+        print("skip this test for storage is not Cassandra")
         sys.exit(0)
     test_run(StandbyTestWithWalAndCass, test_root_dir)
