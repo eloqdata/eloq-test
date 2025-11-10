@@ -332,22 +332,37 @@ def test_run(case: unittest.TestCase, test_root_dir, need_start_eloqdss_server =
                 case.eloqdss_instance.start()
                 case.eloqdss_instance.wait_connected()
 
-            logging.info(f"ip_port_list: {case.setup_config.ip_port_list}")
-            logging.info(f"standby_ip_port_list: {case.setup_config.standby_ip_port_list}")
-            logging.info(f"voter_ip_port_list: {case.setup_config.voter_ip_port_list}")
-            logging.info(f"use_inprocess_eloqdss: {use_inprocess_eloqdss}")
-            bootstrap(
-                case.install_path,
-                case.num_nodes,
-                test_root_dir,
-                case.storage,
-                case.dbtype,
-                case.external_eloqdss_ip_port,
-                case.setup_config.ip_port_list,
-                case.setup_config.standby_ip_port_list,
-                case.setup_config.voter_ip_port_list,
-                use_inprocess_eloqdss=use_inprocess_eloqdss
-            )
+                # Only print and use setup_config members if setup_config exists
+                if hasattr(case, 'setup_config') and case.setup_config is not None:
+                    logging.info(f"ip_port_list: {case.setup_config.ip_port_list}")
+                    logging.info(f"standby_ip_port_list: {case.setup_config.standby_ip_port_list}")
+                    logging.info(f"voter_ip_port_list: {case.setup_config.voter_ip_port_list}")
+                    
+                    logging.info(f"use_inprocess_eloqdss: {use_inprocess_eloqdss}")
+                    bootstrap(
+                        case.install_path,
+                        case.num_nodes,
+                        test_root_dir,
+                        case.storage,
+                        case.dbtype,
+                        case.external_eloqdss_ip_port,
+                        case.setup_config.ip_port_list,
+                        case.setup_config.standby_ip_port_list,
+                        case.setup_config.voter_ip_port_list,
+                        use_inprocess_eloqdss=use_inprocess_eloqdss
+                    )
+                else:
+                    logging.info("setup_config is not available")
+                    logging.info(f"use_inprocess_eloqdss: {use_inprocess_eloqdss}")
+                    bootstrap(
+                        case.install_path,
+                        case.num_nodes,
+                        test_root_dir,
+                        case.storage,
+                        case.dbtype,
+                        case.external_eloqdss_ip_port,
+                        use_inprocess_eloqdss=use_inprocess_eloqdss
+                    )
 
         successful = True
         fail_fast = case.force == "false"
@@ -405,6 +420,8 @@ def setup_common(case: unittest.TestCase, test_root_dir,
     if not txlog_service_list and setup_config is not None:
         txlog_service_list = setup_config.txlog_service_list
         txlog_replica_num = setup_config.txlog_group_replica_num
+        logging.info(f"txlog_service_list: {txlog_service_list}")
+        logging.info(f"txlog_replica_num: {txlog_replica_num}")
 
     if txlog_service_list:
         log_node_count = len(txlog_service_list.split(","))
