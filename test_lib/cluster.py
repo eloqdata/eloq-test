@@ -1423,37 +1423,8 @@ class DatabaseInstance:
         if self.dbtype == DBType.Mariadb:
             script += f"{self.install_path}/bin/mysqld --defaults-file={self.cnf_path}  &> {log_path}&"
         elif self.dbtype == DBType.Redis:
-            extra_store_params = ""
-            try:
-                # Check if config has store section with rocksdb_cloud parameters but no eloq_dss_peer_node
-                with open(self.cnf_path, "r") as f:
-                    config_content = f.read()
-                    has_rocksdb_cloud = "rocksdb_cloud_bucket_prefix" in config_content
-                    has_eloq_dss_peer = "eloq_dss_peer_node" in config_content
-                    
-                    if has_rocksdb_cloud and not has_eloq_dss_peer:
-                        # Read store parameters from bootstrap config file
-                        bootstrap_config_name = redis_single_eloqdss_rocksdb_cloud_s3_config_name
-                        bootstrap_config_path = f"{self.test_root_dir}/bootstrap_cnf/{bootstrap_config_name}"
-                        
-                        if os.path.exists(bootstrap_config_path):
-                            rocksdb_cloud_bucket_prefix = read_config(bootstrap_config_path, "rocksdb_cloud_bucket_prefix=")
-                            rocksdb_cloud_bucket_name = read_config(bootstrap_config_path, "rocksdb_cloud_bucket_name=")
-                            rocksdb_cloud_s3_endpoint_url = read_config(bootstrap_config_path, "rocksdb_cloud_s3_endpoint_url=")
-                            aws_access_key_id = read_config(bootstrap_config_path, "aws_access_key_id=")
-                            aws_secret_key = read_config(bootstrap_config_path, "aws_secret_key=")
-                            
-                            extra_store_params = f" --rocksdb_cloud_bucket_prefix={rocksdb_cloud_bucket_prefix}"
-                            extra_store_params += f" --rocksdb_cloud_bucket_name={rocksdb_cloud_bucket_name}"
-                            extra_store_params += f" --rocksdb_cloud_s3_endpoint_url={rocksdb_cloud_s3_endpoint_url}"
-                            extra_store_params += f" --aws_access_key_id={aws_access_key_id}"
-                            extra_store_params += f" --aws_secret_key={aws_secret_key}"
-            except Exception as e:
-                # If we can't read the parameters, continue without them
-                logging.warning(f"Could not read store parameters from bootstrap config: {e}")
-            
             run_purger_str = "true" if run_purger else "false"
-            eloqkv_cmd = f"{self.install_path}/bin/eloqkv --config={self.cnf_path} --cmd_read_catalog={self.cmd_read_catalog} --rocksdb_cloud_run_purger={run_purger_str} --rocksdb_cloud_purger_periodicity_secs=30 {extra_store_params} --logtostderr=true"
+            eloqkv_cmd = f"{self.install_path}/bin/eloqkv --config={self.cnf_path} --cmd_read_catalog={self.cmd_read_catalog} --rocksdb_cloud_run_purger={run_purger_str} --rocksdb_cloud_purger_periodicity_secs=30 --logtostderr=true"
             if self.eloq_dss_branch_name:
                 eloqkv_cmd += f" --eloq_dss_branch_name={self.eloq_dss_branch_name}"
             script += f"{eloqkv_cmd} &>> {log_path} &"
@@ -1474,7 +1445,7 @@ class DatabaseInstance:
                     pid_command = f"pgrep -n -f '{self.install_path}/bin/mysqld --defaults-file={self.cnf_path}'"
                 elif self.dbtype == DBType.Redis:
                     run_purger_str = "true" if run_purger else "false"
-                    eloqkv_pattern = f"{self.install_path}/bin/eloqkv --config={self.cnf_path} --cmd_read_catalog={self.cmd_read_catalog} --rocksdb_cloud_run_purger={run_purger_str} --rocksdb_cloud_purger_periodicity_secs=30{extra_store_params} --logtostderr=true"
+                    eloqkv_pattern = f"{self.install_path}/bin/eloqkv --config={self.cnf_path} --cmd_read_catalog={self.cmd_read_catalog} --rocksdb_cloud_run_purger={run_purger_str} --rocksdb_cloud_purger_periodicity_secs=30 --logtostderr=true"
                     if self.eloq_dss_branch_name:
                         eloqkv_pattern += f" --eloq_dss_branch_name={self.eloq_dss_branch_name}"
                     pid_command = f"pgrep -n -f '{eloqkv_pattern}'"
