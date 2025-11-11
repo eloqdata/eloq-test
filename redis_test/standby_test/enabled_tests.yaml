@@ -1,0 +1,6 @@
+# List of test files that are enabled when running run_tests.py
+# Comment test files to disable them
+tests:
+  - test_with_kv.py
+  - test_with_wal_and_cass.py
+  - test_with_failover.py

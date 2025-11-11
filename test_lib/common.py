@@ -171,8 +171,6 @@ class BaseParser:
             default="false",
             help="Continue to run tests if one test fails.",
         )
-
-
 # For parser to check if an int arg is positive
 def check_positive(value):
     ivalue = int(value)
@@ -246,6 +244,10 @@ def test_prep(case: unittest.TestCase, test_root_dir, test_file_name, num_nodes)
     case.repeat = args.repeat
     case.storage = KVStore.from_arg(args.storage)
     case.dbtype = DBType.from_arg(args.dbtype)
+    default_inprocess = case.storage == KVStore.EloqDssRocksdbCloudS3
+    case.use_inprocess_eloqdss = getattr(case, "use_inprocess_eloqdss", default_inprocess)
+    if case.storage != KVStore.EloqDssRocksdbCloudS3:
+        case.use_inprocess_eloqdss = False
 
     logging.info(f"test root dir = {test_root_dir}")
 
@@ -296,10 +298,24 @@ def test_prep(case: unittest.TestCase, test_root_dir, test_file_name, num_nodes)
 
 def test_run(case: unittest.TestCase, test_root_dir, need_start_eloqdss_server = True):
     try:
-        # start a external EloqDss-server
+        # start an external EloqDss-server only when required
         case.external_eloqdss_ip_port = None
         case.eloqdss_instance = None
-        if (case.storage == KVStore.EloqDssRocksdbCloudS3 or case.storage == KVStore.EloqDssEloqStore) and need_start_eloqdss_server:
+        use_inprocess_eloqdss = getattr(case, "use_inprocess_eloqdss", False)
+        if use_inprocess_eloqdss and case.storage != KVStore.EloqDssRocksdbCloudS3:
+            logging.warning(
+                "use_inprocess_eloqdss is true for storage %s; resetting to False.",
+                case.storage,
+            )
+            use_inprocess_eloqdss = False
+            case.use_inprocess_eloqdss = False
+
+        requires_standalone = (
+            (case.storage == KVStore.EloqDssRocksdbCloudS3 and not use_inprocess_eloqdss)
+            or case.storage == KVStore.EloqDssEloqStore
+        )
+
+        if requires_standalone and need_start_eloqdss_server:
             case.eloqdss_instance = EloqDssInstance(case.install_path, test_root_dir, case.storage)
             case.external_eloqdss_ip_port = "127.0.0.1:9100"
 
@@ -316,14 +332,37 @@ def test_run(case: unittest.TestCase, test_root_dir, need_start_eloqdss_server =
                 case.eloqdss_instance.start()
                 case.eloqdss_instance.wait_connected()
 
-            bootstrap(
-                case.install_path,
-                case.num_nodes,
-                test_root_dir,
-                case.storage,
-                case.dbtype,
-                case.external_eloqdss_ip_port
-            )
+                # Only print and use setup_config members if setup_config exists
+                if hasattr(case, 'setup_config') and case.setup_config is not None:
+                    logging.info(f"ip_port_list: {case.setup_config.ip_port_list}")
+                    logging.info(f"standby_ip_port_list: {case.setup_config.standby_ip_port_list}")
+                    logging.info(f"voter_ip_port_list: {case.setup_config.voter_ip_port_list}")
+                    
+                    logging.info(f"use_inprocess_eloqdss: {use_inprocess_eloqdss}")
+                    bootstrap(
+                        case.install_path,
+                        case.num_nodes,
+                        test_root_dir,
+                        case.storage,
+                        case.dbtype,
+                        case.external_eloqdss_ip_port,
+                        case.setup_config.ip_port_list,
+                        case.setup_config.standby_ip_port_list,
+                        case.setup_config.voter_ip_port_list,
+                        use_inprocess_eloqdss=use_inprocess_eloqdss
+                    )
+                else:
+                    logging.info("setup_config is not available")
+                    logging.info(f"use_inprocess_eloqdss: {use_inprocess_eloqdss}")
+                    bootstrap(
+                        case.install_path,
+                        case.num_nodes,
+                        test_root_dir,
+                        case.storage,
+                        case.dbtype,
+                        case.external_eloqdss_ip_port,
+                        use_inprocess_eloqdss=use_inprocess_eloqdss
+                    )
 
         successful = True
         fail_fast = case.force == "false"
@@ -381,6 +420,8 @@ def setup_common(case: unittest.TestCase, test_root_dir,
     if not txlog_service_list and setup_config is not None:
         txlog_service_list = setup_config.txlog_service_list
         txlog_replica_num = setup_config.txlog_group_replica_num
+        logging.info(f"txlog_service_list: {txlog_service_list}")
+        logging.info(f"txlog_replica_num: {txlog_replica_num}")
 
     if txlog_service_list:
         log_node_count = len(txlog_service_list.split(","))
