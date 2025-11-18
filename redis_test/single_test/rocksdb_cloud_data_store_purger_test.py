@@ -204,7 +204,7 @@ class RocksDBCloudDataStorePurgerTest(unittest.TestCase):
         aws_secret_key = read_config(storage_cnf_path, "aws_secret_key=")
         
         # Construct S3 URL: endpoint/bucket_prefix+bucket_name/dss/
-        s3_url = f"{s3_endpoint}/{bucket_prefix}{bucket_name}/{object_path}/"
+        s3_url = f"{s3_endpoint}/{bucket_prefix}{bucket_name}/{object_path}/ds_0/"
         
         # Build the command
         # make sure eloq_purger_command_s3 is in the path
