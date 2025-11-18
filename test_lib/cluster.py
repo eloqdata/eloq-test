@@ -725,6 +725,22 @@ shard_version=1
         f.write(ds_cfg)
         
 
+def convert_ip_port_list_to_tx_ip_port_list(ip_port_list: str) -> str:
+    """Convert ip_port_list to tx_ip_port_list by adding 10000 to each port."""
+    if not ip_port_list:
+        return ""
+    items = []
+    for item in ip_port_list.split(','):
+        item = item.strip()
+        if ':' in item:
+            ip, port = item.rsplit(':', 1)
+            tx_port = int(port) + 10000
+            items.append(f"{ip}:{tx_port}")
+        else:
+            items.append(item)
+    return ",".join(items)
+
+
 def build_redis_config(test_root_dir, runtime_dir, store: KVStore,
                        node_id, redis_port, eloq_ip_list="", ng_replica_num=3,
                        external_eloqdss_ip_port=None, enable_wal=True, enable_kv=True):
@@ -830,10 +846,13 @@ eloq_store_open_files_limit={read_config(config_path, "eloqstore_open_files_limi
     enable_wal_str = "true" if enable_wal else "false"
     enable_kv_str = "true" if enable_kv else "false"
     logging.info(f"build redis config for node {node_id}, ng_replica_num={ng_replica_num}")
+    tx_port = redis_port + 10000
+    tx_ip_port_list = convert_ip_port_list_to_tx_ip_port_list(eloq_ip_list)
     contents = f"""
 [local]
-ip=127.0.0.1
-port={redis_port}
+tx_ip=127.0.0.1
+eloqkv_port={redis_port}
+tx_port={tx_port}
 core_number=2
 checkpointer_interval=10
 node_memory_limit_mb=4000
@@ -845,6 +864,7 @@ auto_redirect=true
 
 [cluster]
 ip_port_list={eloq_ip_list}
+tx_ip_port_list={tx_ip_port_list}
 tx_nodegroup_replica_num={ng_replica_num}
 txlog_service_list=127.0.0.1:9000
 txlog_group_replica_num=3
@@ -915,10 +935,13 @@ dynamodb_keyspace={read_config(config_path, "eloq_keyspace_name=")}
         node_id = start_nid + i
         filename = f"my_{node_id}.cnf"
         file = os.path.join(runtime_dir, filename)
+        tx_port = node_port + 10000
+        tx_ip_port_list = convert_ip_port_list_to_tx_ip_port_list(config.ip_port_list)
         contents = f"""
 [local]
-ip={node_ip}
-port={node_port}
+tx_ip={node_ip}
+eloqkv_port={node_port}
+tx_port={tx_port}
 core_number=2
 checkpointer_interval=10
 node_memory_limit_mb=4000
@@ -931,8 +954,22 @@ auto_redirect=true
 
 [cluster]
 ip_port_list={config.ip_port_list}
-standby_ip_port_list={config.standby_ip_port_list}
-txlog_service_list={config.txlog_service_list}
+tx_ip_port_list={tx_ip_port_list}
+"""
+        
+        # Add standby_ip_port_list and tx_standby_ip_port_list only if standby_ip_port_list exists
+        if config.standby_ip_port_list:
+            tx_standby_ip_port_list = convert_ip_port_list_to_tx_ip_port_list(config.standby_ip_port_list)
+            contents += f"standby_ip_port_list={config.standby_ip_port_list}\n"
+            contents += f"tx_standby_ip_port_list={tx_standby_ip_port_list}\n"
+        
+        # Add voter_ip_port_list and tx_voter_ip_port_list only if voter_ip_port_list exists
+        if config.voter_ip_port_list:
+            tx_voter_ip_port_list = convert_ip_port_list_to_tx_ip_port_list(config.voter_ip_port_list)
+            contents += f"voter_ip_port_list={config.voter_ip_port_list}\n"
+            contents += f"tx_voter_ip_port_list={tx_voter_ip_port_list}\n"
+        
+        contents += f"""txlog_service_list={config.txlog_service_list}
 txlog_group_replica_num={config.txlog_group_replica_num}
 max_standby_lag={config.max_standby_lag}
 """
@@ -1379,9 +1416,9 @@ class DatabaseInstance:
             self.mono_ip = local_ip.split(":")[0]
             self.mono_port = local_ip.split(":")[1]
         elif dbtype == DBType.Redis:
-            self.port = read_config(self.cnf_path, "port=")
-            self.mono_ip = read_config(self.cnf_path, "ip=")
-            self.mono_port = str(int(self.port) + 10000)
+            self.port = read_config(self.cnf_path, "eloqkv_port=")
+            self.mono_ip = read_config(self.cnf_path, "tx_ip=")
+            self.mono_port = read_config(self.cnf_path, "tx_port=")
 
         self.install_path = install_path
         self.runtime_dir = f"{test_root_dir}/runtime"

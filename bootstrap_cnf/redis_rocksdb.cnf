@@ -3,8 +3,9 @@
 #mono_redis_cluster1.cnf
 
 [local]
-ip=127.0.0.1
-port=7479
+tx_ip=127.0.0.1
+eloqkv_port=7479
+tx_port=17479
 core_number=2
 checkpointer_interval=86400
 node_memory_limit_mb=4000
@@ -16,6 +17,7 @@ event_dispatcher_num=1
 
 [cluster]
 ip_port_list=127.0.0.1:7479
+tx_ip_port_list=127.0.0.1:17479
 # txlog_service_list=127.0.0.1:9000
 # txlog_group_replica_num=1
 
