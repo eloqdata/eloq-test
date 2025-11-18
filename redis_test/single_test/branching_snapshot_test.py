@@ -5,7 +5,7 @@ import requests
 import json
 import os
 from test_lib import *
-
+import timeout_decorator
 # Before running the tests, we need to run
 # "sudo /bin/python3 ~/eloq_test/Setup.py install"
 
@@ -179,7 +179,7 @@ class BranchingSnapshotTest(unittest.TestCase):
         aws_secret_key = read_config(storage_cnf_path, "aws_secret_key=")
         
         # Construct S3 URL: endpoint/bucket_prefix+bucket_name/dss/
-        s3_url = f"{s3_endpoint}/{bucket_prefix}{bucket_name}/{object_path}/"
+        s3_url = f"{s3_endpoint}/{bucket_prefix}{bucket_name}/{object_path}/ds_0/"
         
         # Build the command
         # make sure eloq_purger_command_s3 is in the path
@@ -215,6 +215,8 @@ class BranchingSnapshotTest(unittest.TestCase):
             logging.error("Purger command timed out after 5 minutes")
         except Exception as e:
             logging.error(f"Error running purger command: {e}")
+
+    @timeout_decorator.timeout(20*60)
 
     def test_branching_and_snapshot_flow(self):
         """Test the complete branching and snapshot flow"""
