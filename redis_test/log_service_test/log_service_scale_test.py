@@ -74,8 +74,8 @@ class LogServiceScaleTest(unittest.TestCase):
 
         # Set a long checkpoint interval to ensure all data is stored in the log service
         for instance_id, instance in self.cluster.database_instances.items():
-            instance.set_config('checkpoint_interval', 'local', '600')
-            logging.info(f"Set checkpoint_interval to 600s for node {instance_id}")
+            instance.set_config('checkpointer_interval', 'local', '600')
+            logging.info(f"Set checkpointer_interval to 600s for node {instance_id}")
 
         self.start_all_nodes()
 
@@ -334,8 +334,8 @@ class LogServiceScaleTest(unittest.TestCase):
         
         # Log checkpoint interval to confirm it's set correctly
         for instance_id, instance in self.cluster.database_instances.items():
-            checkpoint_interval = instance.file_read(instance.cnf_path)
-            logging.info(f"Node {instance_id} configuration: {checkpoint_interval}")
+            checkpointer_interval = instance.file_read(instance.cnf_path)
+            logging.info(f"Node {instance_id} configuration: {checkpointer_interval}")
                         
         # 1) Find the current leader database node
         leader_id = self.leader_conns[0]
@@ -480,9 +480,9 @@ class LogServiceScaleTest(unittest.TestCase):
             # Update the configuration to use the new log service list
             instance.set_config('txlog_service_list', 'cluster', updated_txlog_service_list)
             # Make sure the checkpoint interval is still long to force recovery from logs
-            instance.set_config('checkpoint_interval', 'local', '600')
+            instance.set_config('checkpointer_interval', 'local', '600')
             logging.info(f"Updated txlog_service_list to {updated_txlog_service_list} for node {instance_id}")
-            logging.info(f"Confirmed checkpoint_interval is 600s for node {instance_id}")
+            logging.info(f"Confirmed checkpointer_interval is 600s for node {instance_id}")
         
         # Restart all database nodes
         logging.info("Restarting all database nodes")

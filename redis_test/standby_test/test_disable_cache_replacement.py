@@ -15,7 +15,7 @@ if __name__ == "__main__":
 
     # init configs
     StandbyTestWithoutCacheReplacement.setup_config.cmd_read_catalog = True
-    StandbyTestWithoutCacheReplacement.setup_config.checkpoint_interval = 10
+    StandbyTestWithoutCacheReplacement.setup_config.checkpointer_interval = 10
     StandbyTestWithoutCacheReplacement.setup_config.enable_data_store = "true"
     StandbyTestWithoutCacheReplacement.setup_config.enable_wal = "false"
     StandbyTestWithoutCacheReplacement.setup_config.enable_cache_replacement = "false"

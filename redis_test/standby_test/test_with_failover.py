@@ -154,7 +154,7 @@ if __name__ == "__main__":
 
     # init configs
     StandbyTestWithFailover.setup_config.cmd_read_catalog = True
-    StandbyTestWithFailover.setup_config.checkpoint_interval = 10000
+    StandbyTestWithFailover.setup_config.checkpointer_interval = 10000
     StandbyTestWithFailover.setup_config.enable_data_store = "true"
     StandbyTestWithFailover.setup_config.enable_wal = "false"
     StandbyTestWithFailover.setup_config.max_standby_lag = 10000

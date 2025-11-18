@@ -103,7 +103,7 @@ class KVStore(Enum):
 
 class EloqkvConfig:
     def __init__(self) -> None:
-        self.checkpoint_interval = 10
+        self.checkpointer_interval = 10
         self.enable_data_store = "true"
         self.enable_wal = "true"
         self.enable_cache_replacement = "true"
@@ -835,7 +835,7 @@ eloq_store_open_files_limit={read_config(config_path, "eloqstore_open_files_limi
 ip=127.0.0.1
 port={redis_port}
 core_number=2
-checkpoint_interval=10
+checkpointer_interval=10
 node_memory_limit_mb=4000
 enable_data_store={enable_kv_str}
 enable_wal={enable_wal_str}
@@ -920,7 +920,7 @@ dynamodb_keyspace={read_config(config_path, "eloq_keyspace_name=")}
 ip={node_ip}
 port={node_port}
 core_number=2
-checkpoint_interval=10
+checkpointer_interval=10
 node_memory_limit_mb=4000
 enable_data_store={config.enable_data_store}
 enable_wal={config.enable_wal}

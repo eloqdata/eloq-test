@@ -34,7 +34,7 @@ if __name__ == "__main__":
 
     # init configs
     StandbyTestWithKv.setup_config.cmd_read_catalog = True
-    StandbyTestWithKv.setup_config.checkpoint_interval = 10000
+    StandbyTestWithKv.setup_config.checkpointer_interval = 10000
     StandbyTestWithKv.setup_config.enable_data_store = "true"
     StandbyTestWithKv.setup_config.enable_wal = "false"
     StandbyTestWithKv.setup_config.max_standby_lag = 10000

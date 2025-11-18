@@ -39,7 +39,7 @@ if __name__ == "__main__":
 
     # init configs
     StandbyTestWithWalAndCass.setup_config.cmd_read_catalog = True
-    StandbyTestWithWalAndCass.setup_config.checkpoint_interval = 10000
+    StandbyTestWithWalAndCass.setup_config.checkpointer_interval = 10000
     StandbyTestWithWalAndCass.setup_config.enable_data_store = "true"
     StandbyTestWithWalAndCass.setup_config.enable_wal = "true"
     StandbyTestWithWalAndCass.setup_config.max_standby_lag = 10000

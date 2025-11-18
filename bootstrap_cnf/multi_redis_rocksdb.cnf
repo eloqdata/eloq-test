@@ -6,7 +6,7 @@
 ip=127.0.0.1
 port=7479
 core_number=2
-checkpoint_interval=86400
+checkpointer_interval=86400
 node_memory_limit_mb=4000
 enable_data_store=true
 enable_wal=false

@@ -1017,7 +1017,7 @@ class StandbyTest(unittest.TestCase):
 
 #     # StandbyTest.bootstrap = "true"
 #     StandbyTest.setup_config.cmd_read_catalog = False
-#     StandbyTest.setup_config.checkpoint_interval = 10000
+#     StandbyTest.setup_config.checkpointer_interval = 10000
 #     StandbyTest.setup_config.enable_data_store = "true"
 #     StandbyTest.setup_config.enable_wal = "true"
 #     StandbyTest.setup_config.max_standby_lag = 10000
