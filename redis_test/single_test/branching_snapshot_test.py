@@ -211,6 +211,7 @@ class BranchingSnapshotTest(unittest.TestCase):
                     logging.error(f"Purger stderr: {result.stderr}")
                 if result.stdout:
                     logging.error(f"Purger stdout: {result.stdout}")
+            self.assertTrue(result.returncode == 0, "Purger command failed")
         except subprocess.TimeoutExpired:
             logging.error("Purger command timed out after 5 minutes")
         except Exception as e:
