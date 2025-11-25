@@ -634,7 +634,12 @@ def bootstrap(install_path, num_nodes, test_root_dir, store: KVStore, dbtype: DB
                 
                 extra_cmd_config += f" --rocksdb_cloud_bucket_prefix={rocksdb_cloud_bucket_prefix}"
                 extra_cmd_config += f" --rocksdb_cloud_bucket_name={rocksdb_cloud_bucket_name}"
+                extra_cmd_config += f" --rocksdb_cloud_object_path=dss"
                 extra_cmd_config += f" --rocksdb_cloud_s3_endpoint_url={rocksdb_cloud_s3_endpoint_url}"
+                extra_cmd_config += f" --txlog_rocksdb_cloud_bucket_prefix={rocksdb_cloud_bucket_prefix}"
+                extra_cmd_config += f" --txlog_rocksdb_cloud_bucket_name={rocksdb_cloud_bucket_name}"
+                extra_cmd_config += f" --txlog_rocksdb_cloud_object_path=txlog"
+                extra_cmd_config += f" --txlog_rocksdb_cloud_s3_endpoint_url={rocksdb_cloud_s3_endpoint_url}"
                 extra_cmd_config += f" --aws_access_key_id={aws_access_key_id}"
                 extra_cmd_config += f" --aws_secret_key={aws_secret_key}"
             elif external_eloqdss_ip_port:
@@ -781,7 +786,12 @@ rocksdb_storage_path={runtime_dir}/rocksdb_data/data_{node_id}
 [store]
 rocksdb_cloud_bucket_prefix={read_config(config_path, "rocksdb_cloud_bucket_prefix=")}
 rocksdb_cloud_bucket_name={read_config(config_path, "rocksdb_cloud_bucket_name=")}
+rocksdb_cloud_object_path=dss
 rocksdb_cloud_s3_endpoint_url={read_config(config_path, "rocksdb_cloud_s3_endpoint_url=")}
+txlog_rocksdb_cloud_bucket_prefix={read_config(config_path, "rocksdb_cloud_bucket_prefix=")}
+txlog_rocksdb_cloud_bucket_name={read_config(config_path, "rocksdb_cloud_bucket_name=")}
+txlog_rocksdb_cloud_s3_endpoint_url={read_config(config_path, "rocksdb_cloud_s3_endpoint_url=")}
+txlog_rocksdb_cloud_object_path=txlog
 aws_access_key_id={read_config(config_path, "aws_access_key_id=")}
 aws_secret_key={read_config(config_path, "aws_secret_key=")}
 rocksdb_cloud_purger_periodicity_secs={read_config(config_path, "rocksdb_cloud_purger_periodicity_secs=")}
@@ -990,7 +1000,12 @@ rocksdb_storage_path={runtime_dir}/rocksdb_data/data_{node_id}
 [store]
 rocksdb_cloud_bucket_prefix={read_config(config_path, "rocksdb_cloud_bucket_prefix=")}
 rocksdb_cloud_bucket_name={read_config(config_path, "rocksdb_cloud_bucket_name=")}
+rocksdb_cloud_object_path=dss
 rocksdb_cloud_s3_endpoint_url={read_config(config_path, "rocksdb_cloud_s3_endpoint_url=")}
+txlog_rocksdb_cloud_bucket_prefix={read_config(config_path, "rocksdb_cloud_bucket_prefix=")}
+txlog_rocksdb_cloud_bucket_name={read_config(config_path, "rocksdb_cloud_bucket_name=")}
+txlog_rocksdb_cloud_object_path=txlog
+txlog_rocksdb_cloud_s3_endpoint_url={read_config(config_path, "rocksdb_cloud_s3_endpoint_url=")}
 aws_access_key_id={read_config(config_path, "aws_access_key_id=")}
 aws_secret_key={read_config(config_path, "aws_secret_key=")}
 """
