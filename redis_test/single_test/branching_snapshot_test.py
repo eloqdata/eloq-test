@@ -222,8 +222,8 @@ class BranchingSnapshotTest(unittest.TestCase):
     def test_branching_and_snapshot_flow(self):
         """Test the complete branching and snapshot flow"""
         try:
-            # Step 1: Start from a branch (main)
-            logging.info("=== Step 1: Starting from main branch ===")
+            # Step 1: Start from a branch (development)
+            logging.info("=== Step 1: Starting from development branch ===")
             self.wait_connections_ready() 
             # Insert data_set_0
             self.insert_data_set(self.data_set_0, "data_set_0")
@@ -258,9 +258,9 @@ class BranchingSnapshotTest(unittest.TestCase):
             # Shutdown
             self.stop_all_nodes()
             
-            # Step 4: Start from previous snapshot (main)
-            logging.info("=== Step 4: Starting from main branch again ===")
-            self.start_eloqkv_with_branch("main")
+            # Step 4: Start from previous snapshot (development)
+            logging.info("=== Step 4: Starting from development branch again ===")
+            self.start_eloqkv_with_branch("development")
             
             # Verify both data_set_0 and data_set_1 exist
             self.verify_data_set(self.data_set_0, "data_set_0", should_exist=True)
