@@ -507,19 +507,9 @@ class EloqDssRocksdbCloudS3Storage(Storage):
         if not self.client.bucket_exists(self.bucket_name):
             logging.info(f"rocksdbcloud cleanup: s3 bucket {self.bucket_name} not exists")
             return        
-        del_objects =[minio.deleteobjects.DeleteObject(x.object_name)
-                         for x in self.client.list_objects(self.bucket_name,
-                                                         prefix=".rockset/", recursive=True)]
-        errors = self.client.remove_objects(self.bucket_name,del_objects)
-        for e in errors:
-            raise e
-
-        del_objects =[minio.deleteobjects.DeleteObject(x.object_name)
-                         for x in self.client.list_objects(self.bucket_name,
-                                                         prefix="rocksdb_cloud/", recursive=True)]
-        errors = self.client.remove_objects(self.bucket_name,del_objects)
-        for e in errors:
-            raise e
+        objects_to_delete = self.client.list_objects(self.bucket_name, recursive=True)
+        for obj in objects_to_delete:
+            self.client.remove_object(self.bucket_name, obj.object_name)
 
         self.client.remove_bucket(self.bucket_name)
         logging.info(f"rocksdbcloud bucket#{self.bucket_name} has been cleaned up.")
@@ -731,20 +721,27 @@ shard_version=1
         
 
 def convert_ip_port_list_to_tx_ip_port_list(ip_port_list: str) -> str:
-    """Convert ip_port_list to tx_ip_port_list by adding 10000 to each port."""
+    """Convert ip_port_list to tx_ip_port_list by adding 10000 to each port, supporting ',' or '|' delimiters."""
     if not ip_port_list:
         return ""
+    # Detect delimiter
+    delimiter = ','
+    if '|' in ip_port_list:
+        delimiter = '|'
     items = []
-    for item in ip_port_list.split(','):
+    for item in ip_port_list.split(delimiter):
         item = item.strip()
         if ':' in item:
             ip, port = item.rsplit(':', 1)
-            tx_port = int(port) + 10000
-            items.append(f"{ip}:{tx_port}")
+            if port.isdigit():
+                tx_port = int(port) + 10000
+                items.append(f"{ip}:{tx_port}")
+            else:
+                # If port is not numeric, keep original
+                items.append(item)
         else:
             items.append(item)
-    return ",".join(items)
-
+    return delimiter.join(items)
 
 def build_redis_config(test_root_dir, runtime_dir, store: KVStore,
                        node_id, redis_port, eloq_ip_list="", ng_replica_num=3,
@@ -788,10 +785,6 @@ rocksdb_cloud_bucket_prefix={read_config(config_path, "rocksdb_cloud_bucket_pref
 rocksdb_cloud_bucket_name={read_config(config_path, "rocksdb_cloud_bucket_name=")}
 rocksdb_cloud_object_path=dss
 rocksdb_cloud_s3_endpoint_url={read_config(config_path, "rocksdb_cloud_s3_endpoint_url=")}
-txlog_rocksdb_cloud_bucket_prefix={read_config(config_path, "rocksdb_cloud_bucket_prefix=")}
-txlog_rocksdb_cloud_bucket_name={read_config(config_path, "rocksdb_cloud_bucket_name=")}
-txlog_rocksdb_cloud_s3_endpoint_url={read_config(config_path, "rocksdb_cloud_s3_endpoint_url=")}
-txlog_rocksdb_cloud_object_path=txlog
 aws_access_key_id={read_config(config_path, "aws_access_key_id=")}
 aws_secret_key={read_config(config_path, "aws_secret_key=")}
 rocksdb_cloud_purger_periodicity_secs={read_config(config_path, "rocksdb_cloud_purger_periodicity_secs=")}
@@ -871,7 +864,17 @@ enable_wal={enable_wal_str}
 eloq_data_path={runtime_dir}/test_data/datafarm{node_id}
 event_dispatcher_num=1
 auto_redirect=true
+"""
+    if store == KVStore.EloqDssRocksdbCloudS3:
+       config_path = f"{test_root_dir}/storage.cnf"
+       contents += f"""
+txlog_rocksdb_cloud_bucket_prefix={read_config(config_path, "rocksdb_cloud_bucket_prefix=")}
+txlog_rocksdb_cloud_bucket_name={read_config(config_path, "rocksdb_cloud_bucket_name=")}
+txlog_rocksdb_cloud_object_path=txlog
+txlog_rocksdb_cloud_s3_endpoint_url={read_config(config_path, "rocksdb_cloud_s3_endpoint_url=")}
+"""
 
+    contents += f"""
 [cluster]
 ip_port_list={eloq_ip_list}
 tx_ip_port_list={tx_ip_port_list}
@@ -961,12 +964,20 @@ enable_cache_replacement={config.enable_cache_replacement}
 eloq_data_path={runtime_dir}/test_data/datafarm{node_id}
 event_dispatcher_num=1
 auto_redirect=true
-
+"""
+        if store == KVStore.EloqDssRocksdbCloudS3:
+           config_path = f"{test_root_dir}/storage.cnf"
+           contents += f"""
+txlog_rocksdb_cloud_bucket_prefix={read_config(config_path, "rocksdb_cloud_bucket_prefix=")}
+txlog_rocksdb_cloud_bucket_name={read_config(config_path, "rocksdb_cloud_bucket_name=")}
+txlog_rocksdb_cloud_object_path=txlog
+txlog_rocksdb_cloud_s3_endpoint_url={read_config(config_path, "rocksdb_cloud_s3_endpoint_url=")}
+"""
+        contents += f"""
 [cluster]
 ip_port_list={config.ip_port_list}
 tx_ip_port_list={tx_ip_port_list}
 """
-        
         # Add standby_ip_port_list and tx_standby_ip_port_list only if standby_ip_port_list exists
         if config.standby_ip_port_list:
             tx_standby_ip_port_list = convert_ip_port_list_to_tx_ip_port_list(config.standby_ip_port_list)
@@ -1002,10 +1013,6 @@ rocksdb_cloud_bucket_prefix={read_config(config_path, "rocksdb_cloud_bucket_pref
 rocksdb_cloud_bucket_name={read_config(config_path, "rocksdb_cloud_bucket_name=")}
 rocksdb_cloud_object_path=dss
 rocksdb_cloud_s3_endpoint_url={read_config(config_path, "rocksdb_cloud_s3_endpoint_url=")}
-txlog_rocksdb_cloud_bucket_prefix={read_config(config_path, "rocksdb_cloud_bucket_prefix=")}
-txlog_rocksdb_cloud_bucket_name={read_config(config_path, "rocksdb_cloud_bucket_name=")}
-txlog_rocksdb_cloud_object_path=txlog
-txlog_rocksdb_cloud_s3_endpoint_url={read_config(config_path, "rocksdb_cloud_s3_endpoint_url=")}
 aws_access_key_id={read_config(config_path, "aws_access_key_id=")}
 aws_secret_key={read_config(config_path, "aws_secret_key=")}
 """

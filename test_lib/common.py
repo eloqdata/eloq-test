@@ -251,8 +251,7 @@ def test_prep(case: unittest.TestCase, test_root_dir, test_file_name, num_nodes)
 
     logging.info(f"test root dir = {test_root_dir}")
 
-    case.keyspace = read_config(
-        f"{test_root_dir}/storage.cnf", "eloq_keyspace_name")
+    case.keyspace = read_config(        f"{test_root_dir}/storage.cnf", "eloq_keyspace_name")
 
     runtime_dir = f"{test_root_dir}/runtime"
     if case.bootstrap == "true":
