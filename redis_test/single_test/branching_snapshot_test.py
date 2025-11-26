@@ -15,7 +15,7 @@ class BranchingSnapshotTest(unittest.TestCase):
     def setUpClass(cls):
         test_root_dir = os.path.dirname(os.path.dirname(
             os.path.dirname(os.path.abspath(__file__))))
-        setup_common(cls, test_root_dir, txlog_service_list="127.0.0.1:9000", txlog_replica_num=1, enable_wal=False, enable_kv=True, eloq_dss_branch_name="main")
+        setup_common(cls, test_root_dir, txlog_service_list="127.0.0.1:9000", txlog_replica_num=1, enable_wal=False, enable_kv=True, eloq_dss_branch_name="development")
 
     def stop_all_nodes(self) -> None:
         for instance in self.cluster.database_instances.values():
