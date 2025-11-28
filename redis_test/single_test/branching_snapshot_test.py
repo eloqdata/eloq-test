@@ -15,7 +15,7 @@ class BranchingSnapshotTest(unittest.TestCase):
     def setUpClass(cls):
         test_root_dir = os.path.dirname(os.path.dirname(
             os.path.dirname(os.path.abspath(__file__))))
-        setup_common(cls, test_root_dir, txlog_service_list="127.0.0.1:9000", txlog_replica_num=1, enable_wal=False, enable_kv=True, eloq_dss_branch_name="main")
+        setup_common(cls, test_root_dir, txlog_service_list="127.0.0.1:9000", txlog_replica_num=1, enable_wal=False, enable_kv=True, eloq_dss_branch_name="development")
 
     def stop_all_nodes(self) -> None:
         for instance in self.cluster.database_instances.values():
@@ -211,6 +211,7 @@ class BranchingSnapshotTest(unittest.TestCase):
                     logging.error(f"Purger stderr: {result.stderr}")
                 if result.stdout:
                     logging.error(f"Purger stdout: {result.stdout}")
+            self.assertTrue(result.returncode == 0, "Purger command failed")
         except subprocess.TimeoutExpired:
             logging.error("Purger command timed out after 5 minutes")
         except Exception as e:
@@ -221,8 +222,8 @@ class BranchingSnapshotTest(unittest.TestCase):
     def test_branching_and_snapshot_flow(self):
         """Test the complete branching and snapshot flow"""
         try:
-            # Step 1: Start from a branch (main)
-            logging.info("=== Step 1: Starting from main branch ===")
+            # Step 1: Start from a branch (development)
+            logging.info("=== Step 1: Starting from development branch ===")
             self.wait_connections_ready() 
             # Insert data_set_0
             self.insert_data_set(self.data_set_0, "data_set_0")
@@ -257,9 +258,9 @@ class BranchingSnapshotTest(unittest.TestCase):
             # Shutdown
             self.stop_all_nodes()
             
-            # Step 4: Start from previous snapshot (main)
-            logging.info("=== Step 4: Starting from main branch again ===")
-            self.start_eloqkv_with_branch("main")
+            # Step 4: Start from previous snapshot (development)
+            logging.info("=== Step 4: Starting from development branch again ===")
+            self.start_eloqkv_with_branch("development")
             
             # Verify both data_set_0 and data_set_1 exist
             self.verify_data_set(self.data_set_0, "data_set_0", should_exist=True)

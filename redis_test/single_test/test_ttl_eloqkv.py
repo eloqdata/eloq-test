@@ -83,7 +83,7 @@ class RedisManager:
             "--maxclients=8000",
             "--core_number=4",
             "--event_dispatcher_num=1",
-            "--checkpoint_interval=10",
+            "--checkpointer_interval=10",
             "--cass_hosts=" + self.cass_hosts,
             "--cass_port=" + str(self.cass_port),
             "--cass_user=" + self.cass_user,
@@ -100,7 +100,7 @@ class RedisManager:
             "--maxclients=8000",
             "--core_number=4",
             "--event_dispatcher_num=1",
-            "--checkpoint_interval=10",
+            "--checkpointer_interval=10",
         ]
 
     def __del__(self):

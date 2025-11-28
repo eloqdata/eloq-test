@@ -2,7 +2,7 @@
 
 class EloqkvConfig:
     def __init__(self) -> None:
-        self.checkpoint_interval = None  # 86400
+        self.checkpointer_interval = None  # 86400
         self.enable_data_store = "true"
         self.enable_wal = "true"
 

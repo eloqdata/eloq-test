@@ -9,6 +9,7 @@ event_dispatcher_num=1
 [store]
 rocksdb_cloud_bucket_prefix=eloq-
 rocksdb_cloud_bucket_name=test
+rocksdb_cloud_object_path=dss
 rocksdb_cloud_s3_endpoint_url=http://127.0.0.1:9900
-aws_access_key_id=M7Hj1gUlie64wsaTm7C3
-aws_secret_key=EXnAzpAtz4MnPxeaVqZDICIDfk5KqdANkCdAK9GF
+aws_access_key_id=minioadmin
+aws_secret_key=minioadmin

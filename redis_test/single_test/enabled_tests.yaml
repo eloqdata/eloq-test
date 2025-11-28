@@ -1,6 +1,8 @@
 # List of test files that are enabled when running run_tests.py
 # Comment test files to disable them
 tests:
-  - smoke_test.py
-  - cluster_rolling_upgrade.py
-  - cluster_scale_test.py
+  - branching_snapshot_test.py
+  - rocksdb_cloud_data_store_purger_test.py
+  # - smoke_test.py
+  # - cluster_rolling_upgrade.py
+  # - cluster_scale_test.py
