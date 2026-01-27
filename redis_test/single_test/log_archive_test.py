@@ -7,6 +7,19 @@ import threading
 import minio
 import re
 from datetime import datetime, timedelta
+from contextlib import contextmanager
+
+
+@contextmanager
+def phase_timer(phase_name: str):
+    """Context manager to time and log phase duration."""
+    start = time.time()
+    logging.info(f"[START] {phase_name}")
+    yield
+    elapsed = time.time() - start
+    logging.info(f"[END] {phase_name} - completed in {elapsed:.2f}s")
+
+
 
 
 class LogArchiveTest(unittest.TestCase):
@@ -410,68 +423,75 @@ class LogArchiveTest(unittest.TestCase):
         3. Data remains accessible after archiving
         """
         logging.info("Starting test_archive_move")
-        self.wait_connections_ready()
-        
-        # Restart cluster without purger (only testing archive move)
-        self._restart_cluster_with_archive_config(log_purger_schedule=None)
+        with phase_timer("test_archive_move: Setup & connection"):
+             self.wait_connections_ready()
+             
+             # Restart cluster without purger (only testing archive move)
+             self._restart_cluster_with_archive_config(log_purger_schedule=None)
         
         # Record initial state
-        initial_archive_files = self.get_archive_objects()
-        initial_count = len(initial_archive_files)
-        logging.info(f"Initial archive file count: {initial_count}")
+        with phase_timer("test_archive_move: Record initial state"):
+             initial_archive_files = self.get_archive_objects()
+             initial_count = len(initial_archive_files)
+             logging.info(f"Initial archive file count: {initial_count}")
         
         # Write data
-        logging.info("Writing data to generate txlog entries")
-        self.write_data(1, "archive_test", 0, 10000, thread_count=4)
-        logging.info("Data written successfully")
+        with phase_timer("test_archive_move: Write data"):
+             logging.info("Writing data to generate txlog entries")
+             self.write_data(1, "archive_test", 0, 10000, thread_count=4)
+             logging.info("Data written successfully")
         
         # Trigger checkpoint to make data eligible for archiving
-        self.trigger_checkpoint()
-        
-        # Wait for archive move to happen
-        wait_time = self.ARCHIVE_MOVE_INTERVAL_SECONDS + 30
-        logging.info(f"Waiting {wait_time} seconds for archive move")
-        time.sleep(wait_time)
+        with phase_timer("test_archive_move: Checkpoint & wait for archive"):
+             self.trigger_checkpoint()
+             
+             # Wait for archive move to happen
+             wait_time = self.ARCHIVE_MOVE_INTERVAL_SECONDS + 30
+             logging.info(f"Waiting {wait_time} seconds for archive move")
+             time.sleep(wait_time)
         
         # Get archive files after move
-        archive_files = self.get_archive_objects()
-        new_count = len(archive_files)
-        logging.info(f"Archive file count after move: {new_count}")
-        
-        # VALIDATION 1: Archive file count should increase
-        new_files = [f for f in archive_files if f not in initial_archive_files]
-        logging.info(f"New archive files: {len(new_files)}")
-        self.assertGreater(len(new_files), 0, "No new files appeared in archive")
-        
-        # VALIDATION 2: All new files should match expected format
-        for filename in new_files:
-            logging.info(f"Validating archive file: {filename}")
-            self.assertTrue(
-                self.verify_archive_file_format(filename),
-                f"Archive file has invalid format: {filename}"
-            )
-        
-        # Log sample files for debugging
-        if new_files:
-            logging.info(f"Sample new archive files: {new_files[:5]}")
-            for f in new_files[:3]:
-                ts, orig = self.parse_archive_filename(f)
-                logging.info(f"  {f} -> timestamp={ts}, original={orig}")
+        with phase_timer("test_archive_move: Verify archive files"):
+             archive_files = self.get_archive_objects()
+             new_count = len(archive_files)
+             logging.info(f"Archive file count after move: {new_count}")
+             
+             # VALIDATION 1: Archive file count should increase
+             new_files = [f for f in archive_files if f not in initial_archive_files]
+             logging.info(f"New archive files: {len(new_files)}")
+             self.assertGreater(len(new_files), 0, "No new files appeared in archive")
+             
+             # VALIDATION 2: All new files should match expected format
+             for filename in new_files:
+                 logging.info(f"Validating archive file: {filename}")
+                 self.assertTrue(
+                     self.verify_archive_file_format(filename),
+                     f"Archive file has invalid format: {filename}"
+                 )
+             
+             # Log sample files for debugging
+             if new_files:
+                 logging.info(f"Sample new archive files: {new_files[:5]}")
+                 for f in new_files[:3]:
+                     ts, orig = self.parse_archive_filename(f)
+                     logging.info(f"  {f} -> timestamp={ts}, original={orig}")
         
         # VALIDATION 3: Verify data is still accessible
-        logging.info("Verifying data integrity after archive move")
-        self.check_data_parallel(1, "archive_test", 0, 10000, thread_count=4)
-        logging.info("Data integrity verified")
+        with phase_timer("test_archive_move: Verify data integrity"):
+             logging.info("Verifying data integrity after archive move")
+             self.check_data_parallel(1, "archive_test", 0, 10000, thread_count=4)
+             logging.info("Data integrity verified")
         
         # Restart nodes and verify data again
-        logging.info("Restarting nodes")
-        self.stop_all_nodes()
-        self.start_all_nodes()
-        self.wait_connections_ready()
-        
-        logging.info("Verifying data integrity after restart")
-        self.check_data_parallel(1, "archive_test", 0, 10000, thread_count=4)
-        logging.info("test_archive_move completed successfully")
+        with phase_timer("test_archive_move: Restart & re-verify"):
+             logging.info("Restarting nodes")
+             self.stop_all_nodes()
+             self.start_all_nodes()
+             self.wait_connections_ready()
+             
+             logging.info("Verifying data integrity after restart")
+             self.check_data_parallel(1, "archive_test", 0, 10000, thread_count=4)
+             logging.info("test_archive_move completed successfully")
 
     @timeout_decorator.timeout(20*60)
     def test_archive_purge(self):
@@ -483,83 +503,90 @@ class LogArchiveTest(unittest.TestCase):
         3. Data remains accessible (from checkpoints, not from purged logs)
         """
         logging.info("Starting test_archive_purge")
-        self.wait_connections_ready()
-        
-        # Calculate purger schedule 3 minutes from now
-        purger_schedule = self._calculate_purger_schedule(minutes_from_now=3)
-        logging.info(f"Purger scheduled for: {purger_schedule}")
-        
-        # Restart cluster with the new purger schedule
-        self._restart_cluster_with_archive_config(log_purger_schedule=purger_schedule)
+        with phase_timer("test_archive_purge: Setup & configure purger"):
+             self.wait_connections_ready()
+             
+             # Calculate purger schedule 3 minutes from now
+             purger_schedule = self._calculate_purger_schedule(minutes_from_now=3)
+             logging.info(f"Purger scheduled for: {purger_schedule}")
+             
+             # Restart cluster with the new purger schedule
+             self._restart_cluster_with_archive_config(log_purger_schedule=purger_schedule)
         
         # Write data
-        logging.info("Writing data to generate txlog entries")
-        self.write_data(1, "purge_test", 0, 10000, thread_count=4)
-        logging.info("Data written successfully")
+        with phase_timer("test_archive_purge: Write data"):
+             logging.info("Writing data to generate txlog entries")
+             self.write_data(1, "purge_test", 0, 10000, thread_count=4)
+             logging.info("Data written successfully")
         
         # Trigger checkpoint
-        self.trigger_checkpoint()
-        
-        # Wait for archive move
-        wait_time = self.ARCHIVE_MOVE_INTERVAL_SECONDS + 30
-        logging.info(f"Waiting {wait_time} seconds for archive move")
-        time.sleep(wait_time)
-        
-        # Record archive state before purge
-        archive_files_before = self.get_archive_files_with_timestamps()
-        logging.info(f"Archive files before purge: {len(archive_files_before)}")
-        for obj_name, ts in archive_files_before[:5]:
-            logging.info(f"  {obj_name} -> timestamp={ts}")
-        
-        self.assertGreater(len(archive_files_before), 0, "No archive files created")
+        with phase_timer("test_archive_purge: Checkpoint & wait for archive"):
+             self.trigger_checkpoint()
+             
+             # Wait for archive move
+             wait_time = self.ARCHIVE_MOVE_INTERVAL_SECONDS + 30
+             logging.info(f"Waiting {wait_time} seconds for archive move")
+             time.sleep(wait_time)
+             
+             # Record archive state before purge
+             archive_files_before = self.get_archive_files_with_timestamps()
+             logging.info(f"Archive files before purge: {len(archive_files_before)}")
+             for obj_name, ts in archive_files_before[:5]:
+                 logging.info(f"  {obj_name} -> timestamp={ts}")
+             
+             self.assertGreater(len(archive_files_before), 0, "No archive files created")
         
         # Inject retention override to 5 seconds (files older than 5 seconds will be purged)
-        self.inject_retention_override(retention_seconds=5)
-        
-        # Wait for purger to run (should be about 3 minutes from test start)
-        # Calculate remaining wait time
-        now = datetime.now()
-        purger_time = datetime.strptime(purger_schedule, "%H:%M:%S").replace(
-            year=now.year, month=now.month, day=now.day
-        )
-        wait_seconds = (purger_time - now).total_seconds()
-        if wait_seconds > 0:
-            logging.info(f"Waiting {wait_seconds:.0f} seconds for purger to run")
-            time.sleep(wait_seconds + 30)  # Extra buffer after purger time
-        else:
-            logging.info("Purger time already passed, waiting 60 seconds")
-            time.sleep(60)
+        with phase_timer("test_archive_purge: Inject retention & wait for purger"):
+             self.inject_retention_override(retention_seconds=5)
+             
+             # Wait for purger to run (should be about 3 minutes from test start)
+             # Calculate remaining wait time
+             now = datetime.now()
+             purger_time = datetime.strptime(purger_schedule, "%H:%M:%S").replace(
+                 year=now.year, month=now.month, day=now.day
+             )
+             wait_seconds = (purger_time - now).total_seconds()
+             if wait_seconds > 0:
+                 logging.info(f"Waiting {wait_seconds:.0f} seconds for purger to run")
+                 time.sleep(wait_seconds + 30)  # Extra buffer after purger time
+             else:
+                 logging.info("Purger time already passed, waiting 60 seconds")
+                 time.sleep(60)
         
         # Record archive state after purge
-        archive_files_after = self.get_archive_files_with_timestamps()
-        logging.info(f"Archive files after purge: {len(archive_files_after)}")
-        
-        # VALIDATION: Check that some files were purged
-        # Files with timestamp < (now - retention_seconds) should be deleted
-        files_before_set = set(f[0] for f in archive_files_before)
-        files_after_set = set(f[0] for f in archive_files_after)
-        purged_files = files_before_set - files_after_set
-        logging.info(f"Purged files count: {len(purged_files)}")
-        if purged_files:
-            logging.info(f"Sample purged files: {list(purged_files)[:5]}")
-        
-        # Note: We can't guarantee files were purged if they were very recent
-        # But we verify the mechanism works by checking the count changed or stayed same
+        with phase_timer("test_archive_purge: Verify purge results"):
+             archive_files_after = self.get_archive_files_with_timestamps()
+             logging.info(f"Archive files after purge: {len(archive_files_after)}")
+             
+             # VALIDATION: Check that some files were purged
+             # Files with timestamp < (now - retention_seconds) should be deleted
+             files_before_set = set(f[0] for f in archive_files_before)
+             files_after_set = set(f[0] for f in archive_files_after)
+             purged_files = files_before_set - files_after_set
+             logging.info(f"Purged files count: {len(purged_files)}")
+             if purged_files:
+                 logging.info(f"Sample purged files: {list(purged_files)[:5]}")
+             
+             # Note: We can't guarantee files were purged if they were very recent
+             # But we verify the mechanism works by checking the count changed or stayed same
         
         # VALIDATION: Verify data is still accessible
-        logging.info("Verifying data integrity after purge")
-        self.check_data_parallel(1, "purge_test", 0, 10000, thread_count=4)
-        logging.info("Data integrity verified")
+        with phase_timer("test_archive_purge: Verify data integrity"):
+             logging.info("Verifying data integrity after purge")
+             self.check_data_parallel(1, "purge_test", 0, 10000, thread_count=4)
+             logging.info("Data integrity verified")
         
         # Restart and verify again
-        logging.info("Restarting nodes")
-        self.stop_all_nodes()
-        self.start_all_nodes()
-        self.wait_connections_ready()
-        
-        logging.info("Verifying data integrity after restart")
-        self.check_data_parallel(1, "purge_test", 0, 10000, thread_count=4)
-        logging.info("test_archive_purge completed successfully")
+        with phase_timer("test_archive_purge: Restart & re-verify"):
+             logging.info("Restarting nodes")
+             self.stop_all_nodes()
+             self.start_all_nodes()
+             self.wait_connections_ready()
+             
+             logging.info("Verifying data integrity after restart")
+             self.check_data_parallel(1, "purge_test", 0, 10000, thread_count=4)
+             logging.info("test_archive_purge completed successfully")
 
     @timeout_decorator.timeout(25*60)
     def test_archive_full_cycle(self):
@@ -571,78 +598,86 @@ class LogArchiveTest(unittest.TestCase):
         3. Data integrity is maintained throughout
         """
         logging.info("Starting test_archive_full_cycle")
-        self.wait_connections_ready()
-        
-        # Calculate purger schedule 4 minutes from now
-        purger_schedule = self._calculate_purger_schedule(minutes_from_now=4)
-        logging.info(f"Purger scheduled for: {purger_schedule}")
-        
-        # Restart cluster with purger schedule
-        self._restart_cluster_with_archive_config(log_purger_schedule=purger_schedule)
+        with phase_timer("test_archive_full_cycle: Setup"):
+             self.wait_connections_ready()
+             
+             # Calculate purger schedule 4 minutes from now
+             purger_schedule = self._calculate_purger_schedule(minutes_from_now=4)
+             logging.info(f"Purger scheduled for: {purger_schedule}")
+             
+             # Restart cluster with purger schedule
+             self._restart_cluster_with_archive_config(log_purger_schedule=purger_schedule)
         
         # Phase 1: Initial data write
-        logging.info("Phase 1: Writing initial data (20,000 keys)")
-        self.write_data(1, "full_cycle", 0, 20000, thread_count=8)
-        self.trigger_checkpoint()
+        with phase_timer("test_archive_full_cycle: Phase 1 - Initial data write"):
+             logging.info("Phase 1: Writing initial data (20,000 keys)")
+             self.write_data(1, "full_cycle", 0, 20000, thread_count=8)
+             self.trigger_checkpoint()
         
         # Phase 2: Wait for archive move
-        logging.info("Phase 2: Waiting for archive move")
-        time.sleep(self.ARCHIVE_MOVE_INTERVAL_SECONDS + 30)
-        
-        archive_files_phase2 = self.get_archive_files_with_timestamps()
-        logging.info(f"Archive files after phase 2: {len(archive_files_phase2)}")
-        
-        # Validate archive file format
-        for obj_name, ts in archive_files_phase2:
-            self.assertTrue(
-                self.verify_archive_file_format(obj_name),
-                f"Invalid archive file format: {obj_name}"
-            )
+        with phase_timer("test_archive_full_cycle: Phase 2 - Wait for archive move"):
+             logging.info("Phase 2: Waiting for archive move")
+             time.sleep(self.ARCHIVE_MOVE_INTERVAL_SECONDS + 30)
+             
+             archive_files_phase2 = self.get_archive_files_with_timestamps()
+             logging.info(f"Archive files after phase 2: {len(archive_files_phase2)}")
+             
+             # Validate archive file format
+             for obj_name, ts in archive_files_phase2:
+                 self.assertTrue(
+                     self.verify_archive_file_format(obj_name),
+                     f"Invalid archive file format: {obj_name}"
+                 )
         
         # Phase 3: More data writes
-        logging.info("Phase 3: Writing more data (20,000 keys)")
-        self.write_data(1, "full_cycle", 20000, 40000, thread_count=8)
-        self.trigger_checkpoint()
+        with phase_timer("test_archive_full_cycle: Phase 3 - More data writes"):
+             logging.info("Phase 3: Writing more data (20,000 keys)")
+             self.write_data(1, "full_cycle", 20000, 40000, thread_count=8)
+             self.trigger_checkpoint()
         
         # Phase 4: Wait for more archive moves
-        logging.info("Phase 4: Waiting for second archive move")
-        time.sleep(self.ARCHIVE_MOVE_INTERVAL_SECONDS + 30)
-        
-        archive_files_phase4 = self.get_archive_files_with_timestamps()
-        logging.info(f"Archive files after phase 4: {len(archive_files_phase4)}")
+        with phase_timer("test_archive_full_cycle: Phase 4 - Wait for second archive"):
+             logging.info("Phase 4: Waiting for second archive move")
+             time.sleep(self.ARCHIVE_MOVE_INTERVAL_SECONDS + 30)
+             
+             archive_files_phase4 = self.get_archive_files_with_timestamps()
+             logging.info(f"Archive files after phase 4: {len(archive_files_phase4)}")
         
         # Phase 5: Inject retention override and wait for purger
-        logging.info("Phase 5: Injecting retention override and waiting for purger")
-        self.inject_retention_override(retention_seconds=5)
-        
-        # Wait for purger
-        now = datetime.now()
-        purger_time = datetime.strptime(purger_schedule, "%H:%M:%S").replace(
-            year=now.year, month=now.month, day=now.day
-        )
-        wait_seconds = (purger_time - now).total_seconds()
-        if wait_seconds > 0:
-            logging.info(f"Waiting {wait_seconds:.0f} seconds for purger")
-            time.sleep(wait_seconds + 30)
-        else:
-            time.sleep(60)
-        
-        archive_files_after_purge = self.get_archive_files_with_timestamps()
-        logging.info(f"Archive files after purge: {len(archive_files_after_purge)}")
+        with phase_timer("test_archive_full_cycle: Phase 5 - Retention & purger"):
+             logging.info("Phase 5: Injecting retention override and waiting for purger")
+             self.inject_retention_override(retention_seconds=5)
+             
+             # Wait for purger
+             now = datetime.now()
+             purger_time = datetime.strptime(purger_schedule, "%H:%M:%S").replace(
+                 year=now.year, month=now.month, day=now.day
+             )
+             wait_seconds = (purger_time - now).total_seconds()
+             if wait_seconds > 0:
+                 logging.info(f"Waiting {wait_seconds:.0f} seconds for purger")
+                 time.sleep(wait_seconds + 30)
+             else:
+                 time.sleep(60)
+             
+             archive_files_after_purge = self.get_archive_files_with_timestamps()
+             logging.info(f"Archive files after purge: {len(archive_files_after_purge)}")
         
         # Phase 6: Verify all data
-        logging.info("Phase 6: Verifying all data integrity")
-        self.check_data_parallel(1, "full_cycle", 0, 40000, thread_count=8)
+        with phase_timer("test_archive_full_cycle: Phase 6 - Verify data"):
+             logging.info("Phase 6: Verifying all data integrity")
+             self.check_data_parallel(1, "full_cycle", 0, 40000, thread_count=8)
         
         # Phase 7: Restart and verify
-        logging.info("Phase 7: Restarting nodes")
-        self.stop_all_nodes()
-        self.start_all_nodes()
-        self.wait_connections_ready()
-        
-        logging.info("Final data integrity check")
-        self.check_data_parallel(1, "full_cycle", 0, 40000, thread_count=8)
-        logging.info("test_archive_full_cycle completed successfully")
+        with phase_timer("test_archive_full_cycle: Phase 7 - Restart & verify"):
+             logging.info("Phase 7: Restarting nodes")
+             self.stop_all_nodes()
+             self.start_all_nodes()
+             self.wait_connections_ready()
+             
+             logging.info("Final data integrity check")
+             self.check_data_parallel(1, "full_cycle", 0, 40000, thread_count=8)
+             logging.info("test_archive_full_cycle completed successfully")
 
     def clean_up(self):
         cleanup_common(self)
