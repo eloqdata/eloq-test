@@ -745,7 +745,9 @@ def convert_ip_port_list_to_tx_ip_port_list(ip_port_list: str) -> str:
 
 def build_redis_config(test_root_dir, runtime_dir, store: KVStore,
                        node_id, redis_port, eloq_ip_list="", ng_replica_num=3,
-                       external_eloqdss_ip_port=None, enable_wal=True, enable_kv=True):
+                       external_eloqdss_ip_port=None, enable_wal=True, enable_kv=True,
+                       archive_object_path=None, archive_move_interval_seconds=None,
+                       log_retention_days=None, log_purger_schedule=None):
     store_cfg = ""
     if store == KVStore.Cassandra:
         config_path = f"{test_root_dir}/storage.cnf"
@@ -873,6 +875,16 @@ txlog_rocksdb_cloud_bucket_name={read_config(config_path, "rocksdb_cloud_bucket_
 txlog_rocksdb_cloud_object_path=txlog
 txlog_rocksdb_cloud_s3_endpoint_url={read_config(config_path, "rocksdb_cloud_s3_endpoint_url=")}
 """
+       # Add archive configuration if provided
+       if archive_object_path is not None:
+           contents += f"archive_object_path={archive_object_path}\n"
+       if archive_move_interval_seconds is not None:
+           contents += f"archive_move_interval_seconds={archive_move_interval_seconds}\n"
+       if log_retention_days is not None:
+           contents += f"log_retention_days={log_retention_days}\n"
+       if log_purger_schedule is not None:
+           contents += f"log_purger_schedule={log_purger_schedule}\n"
+
 
     contents += f"""
 [cluster]
@@ -889,7 +901,9 @@ txlog_group_replica_num=3
 
 
 def build_redis_configs(test_root_dir, runtime_dir, start_nid, num_node, store: KVStore,
-                            external_eloqdss_ip_port=None, enable_wal=True, enable_kv=True):
+                            external_eloqdss_ip_port=None, enable_wal=True, enable_kv=True,
+                            archive_object_path=None, archive_move_interval_seconds=None,
+                            log_retention_days=None, log_purger_schedule=None):
     eloq_ip_list = ",".join(
         [f"127.0.0.1:{7379 + (i * 100)}" for i in range(start_nid,
                                                         start_nid + num_node)]
@@ -900,7 +914,11 @@ def build_redis_configs(test_root_dir, runtime_dir, start_nid, num_node, store: 
         build_redis_config(test_root_dir, runtime_dir, store,
                             i, redis_port, eloq_ip_list, ng_replica_num,
                             external_eloqdss_ip_port=external_eloqdss_ip_port,
-                            enable_wal=enable_wal, enable_kv=enable_kv)
+                            enable_wal=enable_wal, enable_kv=enable_kv,
+                            archive_object_path=archive_object_path,
+                            archive_move_interval_seconds=archive_move_interval_seconds,
+                            log_retention_days=log_retention_days,
+                            log_purger_schedule=log_purger_schedule)
 
 def build_redis_configs2(
     test_root_dir,
@@ -1171,7 +1189,7 @@ eloq_store_open_files_limit={open_files_limit}
 class MonoCluster:
     def __init__(self, install_path, num_nodes, test_root_dir, store: KVStore, dbtype: DBType,
                  setup_config: EloqkvConfig = None, external_eloqdss_ip_port=None, 
-                 enable_wal=True, enable_kv=True, eloq_dss_branch_name=None):
+                 enable_wal=True, enable_kv=True, eloq_dss_branch_name=None, archive_config=None):
         self.install_path = install_path
         self.num_nodes = num_nodes
         self.database_instances = {}
@@ -1188,6 +1206,18 @@ class MonoCluster:
         self.enable_wal = enable_wal
         self.enable_kv = enable_kv
         self.eloq_dss_branch_name = eloq_dss_branch_name
+        
+        # Extract archive config if provided
+        archive_object_path = None
+        archive_move_interval_seconds = None
+        log_retention_days = None
+        log_purger_schedule = None
+        
+        if archive_config:
+            archive_object_path = archive_config.get('archive_object_path')
+            archive_move_interval_seconds = archive_config.get('archive_move_interval_seconds')
+            log_retention_days = archive_config.get('log_retention_days')
+            log_purger_schedule = archive_config.get('log_purger_schedule')
 
         if dbtype == DBType.Mariadb:
             build_mysql_configs(self.test_root_dir, self.runtime_dir,
@@ -1208,7 +1238,9 @@ class MonoCluster:
             else:
                 build_redis_configs(
                     self.test_root_dir, self.runtime_dir, 1, num_nodes, self.store,
-                    self.external_eloqdss_ip_port, self.enable_wal, self.enable_kv
+                    self.external_eloqdss_ip_port, self.enable_wal, self.enable_kv,
+                    archive_object_path, archive_move_interval_seconds,
+                    log_retention_days, log_purger_schedule
                 )
 
 
