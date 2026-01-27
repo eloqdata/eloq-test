@@ -455,7 +455,9 @@ def setup_common(case: unittest.TestCase, test_root_dir,
             enable_wal=case.enable_wal,
             enable_kv=case.enable_kv,
             eloq_dss_branch_name=eloq_dss_branch_name,
-            archive_config=archive_config
+            archive_config=archive_config,
+            txlog_service_list=txlog_service_list,
+            txlog_group_replica_num=txlog_replica_num
         )
         case.cluster.start_cluster()
 

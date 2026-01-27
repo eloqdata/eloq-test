@@ -38,7 +38,7 @@ class LogArchiveTest(unittest.TestCase):
         }
         
         setup_common(cls, test_root_dir, 
-                     txlog_service_list="127.0.0.1:9000", 
+                     txlog_service_list=None,
                      txlog_replica_num=1, 
                      enable_wal=True, 
                      enable_kv=True,
@@ -142,7 +142,7 @@ class LogArchiveTest(unittest.TestCase):
         # Rebuild configs with new purger schedule
         test_root_dir = os.path.dirname(os.path.dirname(
             os.path.dirname(os.path.abspath(__file__))))
-        runtime_dir = f"{test_root_dir}/test_runtime"
+        runtime_dir = f"{test_root_dir}/runtime"
         
         build_redis_configs(
             test_root_dir, runtime_dir,
@@ -150,6 +150,8 @@ class LogArchiveTest(unittest.TestCase):
             store=self.storage,
             external_eloqdss_ip_port=None,
             enable_wal=True, enable_kv=True,
+            txlog_service_list=None,
+            txlog_replica_num=1, 
             archive_object_path=self.ARCHIVE_OBJECT_PATH,
             archive_move_interval_seconds=self.ARCHIVE_MOVE_INTERVAL_SECONDS,
             log_retention_days=self.LOG_RETENTION_DAYS,

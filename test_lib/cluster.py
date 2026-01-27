@@ -747,7 +747,9 @@ def build_redis_config(test_root_dir, runtime_dir, store: KVStore,
                        node_id, redis_port, eloq_ip_list="", ng_replica_num=3,
                        external_eloqdss_ip_port=None, enable_wal=True, enable_kv=True,
                        archive_object_path=None, archive_move_interval_seconds=None,
-                       log_retention_days=None, log_purger_schedule=None):
+                       log_retention_days=None, log_purger_schedule=None,
+                       txlog_service_list="127.0.0.1:9000", txlog_group_replica_num=3,
+                       logserver_snapshot_interval=10):
     store_cfg = ""
     if store == KVStore.Cassandra:
         config_path = f"{test_root_dir}/storage.cnf"
@@ -868,22 +870,26 @@ event_dispatcher_num=1
 auto_redirect=true
 """
     if store == KVStore.EloqDssRocksdbCloudS3:
-       config_path = f"{test_root_dir}/storage.cnf"
-       contents += f"""
+        config_path = f"{test_root_dir}/storage.cnf"
+        contents += f"""
 txlog_rocksdb_cloud_bucket_prefix={read_config(config_path, "rocksdb_cloud_bucket_prefix=")}
 txlog_rocksdb_cloud_bucket_name={read_config(config_path, "rocksdb_cloud_bucket_name=")}
 txlog_rocksdb_cloud_object_path=txlog
 txlog_rocksdb_cloud_s3_endpoint_url={read_config(config_path, "rocksdb_cloud_s3_endpoint_url=")}
 """
-       # Add archive configuration if provided
-       if archive_object_path is not None:
-           contents += f"archive_object_path={archive_object_path}\n"
-       if archive_move_interval_seconds is not None:
-           contents += f"archive_move_interval_seconds={archive_move_interval_seconds}\n"
-       if log_retention_days is not None:
-           contents += f"log_retention_days={log_retention_days}\n"
-       if log_purger_schedule is not None:
-           contents += f"log_purger_schedule={log_purger_schedule}\n"
+        # Add archive configuration if provided
+        if archive_object_path is not None:
+            contents += f"txlog_rocksdb_cloud_archive_object_path={archive_object_path}\n"
+        if archive_move_interval_seconds is not None:
+            contents += f"txlog_rocksdb_cloud_archive_move_interval_seconds={archive_move_interval_seconds}\n"
+        if log_retention_days is not None:
+            contents += f"txlog_rocksdb_cloud_log_retention_days={log_retention_days}\n"
+        if log_purger_schedule is not None:
+            contents += f"txlog_rocksdb_cloud_log_purger_schedule={log_purger_schedule}\n"
+    
+    # Add logserver_snapshot_interval for all store types
+    if logserver_snapshot_interval is not None:
+        contents += f"logserver_snapshot_interval={logserver_snapshot_interval}\n"
 
 
     contents += f"""
@@ -891,9 +897,11 @@ txlog_rocksdb_cloud_s3_endpoint_url={read_config(config_path, "rocksdb_cloud_s3_
 ip_port_list={eloq_ip_list}
 tx_ip_port_list={tx_ip_port_list}
 tx_nodegroup_replica_num={ng_replica_num}
-txlog_service_list=127.0.0.1:9000
-txlog_group_replica_num=3
 """
+    if txlog_service_list is not None:
+        contents += f"txlog_service_list={txlog_service_list}\n"
+    if txlog_group_replica_num is not None:
+        contents += f"txlog_group_replica_num={txlog_group_replica_num}\n"
 
     contents += store_cfg
     with open(file, "w") as f:
@@ -903,7 +911,9 @@ txlog_group_replica_num=3
 def build_redis_configs(test_root_dir, runtime_dir, start_nid, num_node, store: KVStore,
                             external_eloqdss_ip_port=None, enable_wal=True, enable_kv=True,
                             archive_object_path=None, archive_move_interval_seconds=None,
-                            log_retention_days=None, log_purger_schedule=None):
+                            log_retention_days=None, log_purger_schedule=None,
+                            txlog_service_list="127.0.0.1:9000", txlog_group_replica_num=3,
+                            logserver_snapshot_interval=10):
     eloq_ip_list = ",".join(
         [f"127.0.0.1:{7379 + (i * 100)}" for i in range(start_nid,
                                                         start_nid + num_node)]
@@ -918,7 +928,10 @@ def build_redis_configs(test_root_dir, runtime_dir, start_nid, num_node, store: 
                             archive_object_path=archive_object_path,
                             archive_move_interval_seconds=archive_move_interval_seconds,
                             log_retention_days=log_retention_days,
-                            log_purger_schedule=log_purger_schedule)
+                            log_purger_schedule=log_purger_schedule,
+                            txlog_service_list=txlog_service_list,
+                            txlog_group_replica_num=txlog_group_replica_num,
+                            logserver_snapshot_interval=logserver_snapshot_interval)
 
 def build_redis_configs2(
     test_root_dir,
@@ -1189,7 +1202,9 @@ eloq_store_open_files_limit={open_files_limit}
 class MonoCluster:
     def __init__(self, install_path, num_nodes, test_root_dir, store: KVStore, dbtype: DBType,
                  setup_config: EloqkvConfig = None, external_eloqdss_ip_port=None, 
-                 enable_wal=True, enable_kv=True, eloq_dss_branch_name=None, archive_config=None):
+                 enable_wal=True, enable_kv=True, eloq_dss_branch_name=None, archive_config=None,
+                 txlog_service_list="127.0.0.1:9000", txlog_group_replica_num=3,
+                 logserver_snapshot_interval=10):
         self.install_path = install_path
         self.num_nodes = num_nodes
         self.database_instances = {}
@@ -1206,6 +1221,9 @@ class MonoCluster:
         self.enable_wal = enable_wal
         self.enable_kv = enable_kv
         self.eloq_dss_branch_name = eloq_dss_branch_name
+        self.txlog_service_list = txlog_service_list
+        self.txlog_group_replica_num = txlog_group_replica_num
+        self.logserver_snapshot_interval = logserver_snapshot_interval
         
         # Extract archive config if provided
         archive_object_path = None
@@ -1240,7 +1258,9 @@ class MonoCluster:
                     self.test_root_dir, self.runtime_dir, 1, num_nodes, self.store,
                     self.external_eloqdss_ip_port, self.enable_wal, self.enable_kv,
                     archive_object_path, archive_move_interval_seconds,
-                    log_retention_days, log_purger_schedule
+                    log_retention_days, log_purger_schedule,
+                    self.txlog_service_list, self.txlog_group_replica_num,
+                    self.logserver_snapshot_interval
                 )
 
 
