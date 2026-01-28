@@ -912,7 +912,7 @@ def build_redis_configs(test_root_dir, runtime_dir, start_nid, num_node, store: 
                             external_eloqdss_ip_port=None, enable_wal=True, enable_kv=True,
                             archive_object_path=None, archive_move_interval_seconds=None,
                             log_retention_days=None, log_purger_schedule=None,
-                            txlog_service_list="127.0.0.1:9000", txlog_group_replica_num=3,
+                            txlog_service_list="127.0.0.1:9000", txlog_replica_num=3,
                             logserver_snapshot_interval=10):
     eloq_ip_list = ",".join(
         [f"127.0.0.1:{7379 + (i * 100)}" for i in range(start_nid,
@@ -930,7 +930,7 @@ def build_redis_configs(test_root_dir, runtime_dir, start_nid, num_node, store: 
                             log_retention_days=log_retention_days,
                             log_purger_schedule=log_purger_schedule,
                             txlog_service_list=txlog_service_list,
-                            txlog_group_replica_num=txlog_group_replica_num,
+                            txlog_group_replica_num=txlog_replica_num,
                             logserver_snapshot_interval=logserver_snapshot_interval)
 
 def build_redis_configs2(
