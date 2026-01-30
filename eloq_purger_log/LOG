@@ -1,0 +1,9 @@
+2025/11/26-19:35:03.483876 660480 [pg] Starting purge cycle for eloq-test/rocksdb_cloud/ds_0
+2025/11/26-19:35:03.495640 660480 [s3] PutCloudObject eloq-test/rocksdb_cloud/ds_0/purger_s3_time_4k3aWY, size 10, OK
+2025/11/26-19:35:03.500345 660480 [s3] DeleteFromS3 eloq-test/rocksdb_cloud/ds_0/purger_s3_time_4k3aWY, status OK
+2025/11/26-19:35:03.500407 660480 [pg] Retrieved S3 current time: 1764156903000
+2025/11/26-19:35:03.500417 660480 [pg] Purge cycle summary: total_files=0 manifests=0 live_files=0 obsolete_selected=0 thresholds_loaded=0
+2025/11/26-19:35:03.500423 660480 [pg] Purge cycle completed in 16 ms
+2025/11/26-19:35:03.500461 660480 [cloud] CloudFileSystemImpl::~CloudFileSystemImpl: Destroying CloudFileSystemImpl
+2025/11/26-19:35:03.500469 660480 [cloud] CloudFileSystemImpl::~CloudFileSystemImpl: Cancelling all scheduled file deletions, cloud_file_deletion_scheduler_: 0x5903c8a70a90, size: 1
+2025/11/26-19:35:03.501217 660480 [cloud] CloudFileSystemImpl::~CloudFileSystemImpl: Destroyed CloudFileSystemImpl
