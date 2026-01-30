@@ -10,6 +10,10 @@ enable_wal=false
 eloq_data_path=data
 event_dispatcher_num=1
 #auto_redirect=true
+txlog_rocksdb_cloud_bucket_prefix=eloq-
+txlog_rocksdb_cloud_bucket_name=test
+txlog_rocksdb_cloud_object_path=txlog
+txlog_rocksdb_cloud_s3_endpoint_url=http://127.0.0.1:9900
 
 [cluster]
 ip_port_list=127.0.0.1:7479,127.0.0.1:7579,127.0.0.1:7679
@@ -19,3 +23,5 @@ txlog_group_replica_num=3
 
 [store]
 # eloqstore
+aws_access_key_id=minioadmin
+aws_secret_key=minioadmin
