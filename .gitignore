@@ -15,3 +15,4 @@ test_lib/log_pb2*
 my_env
 aws_sdk_*.log
 pyvenv
+eloq_purger_log
