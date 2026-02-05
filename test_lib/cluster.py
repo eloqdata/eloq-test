@@ -1145,6 +1145,7 @@ def build_eloqstore_config(test_root_dir, runtime_dir):
     config_path = f"{test_root_dir}/storage.cnf"
     worker_num = read_config(config_path, "eloqstore_worker_num=")
     data_path = read_config(config_path, "eloqstore_data_path=")
+    buffer_pool_size = read_config(config_path, "eloq_store_buffer_pool_size=")
     open_files_limit = read_config(config_path, "eloqstore_open_files_limit=")
 
     # Create the new config file
@@ -1155,6 +1156,7 @@ def build_eloqstore_config(test_root_dir, runtime_dir):
     # Add the new configuration options
     additional_config = f"""
 # eloqstore
+eloq_store_buffer_pool_size={buffer_pool_size}
 eloq_store_worker_num={worker_num}
 eloq_store_data_path={runtime_dir}/eloqdss_server/{data_path}
 eloq_store_open_files_limit={open_files_limit}

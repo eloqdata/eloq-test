@@ -30,5 +30,6 @@ rocksdb_cloud_purger_periodicity_secs=30
 eloqstore_worker_num=2
 eloqstore_data_path=eloqstore_data
 eloqstore_open_files_limit=1024
+eloqstore_buffer_pool_size=8MB
 
 
