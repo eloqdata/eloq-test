@@ -1241,6 +1241,7 @@ class MonoCluster:
                 self.install_path,
                 self.test_root_dir,
                 self.dbtype,
+                self.store,
                 self.cmd_read_catalog,
                 self.eloq_dss_branch_name,
             )
@@ -1322,6 +1323,7 @@ class MonoCluster:
                 self.install_path,
                 self.test_root_dir,
                 self.dbtype,
+                self.store,
                 self.cmd_read_catalog,
                 self.eloq_dss_branch_name,
             )
@@ -1376,6 +1378,7 @@ class MonoCluster:
             self.install_path,
             self.test_root_dir,
             self.dbtype,
+            self.store,
             self.cmd_read_catalog,
             self.eloq_dss_branch_name,
         )
@@ -1425,7 +1428,7 @@ class MonoCluster:
 
 
 class DatabaseInstance:
-    def __init__(self, cnf_path, node_id, install_path, test_root_dir, dbtype: DBType, cmd_read_catalog=True, eloq_dss_branch_name=None):
+    def __init__(self, cnf_path, node_id, install_path, test_root_dir, dbtype: DBType, store: KVStore, cmd_read_catalog=True, eloq_dss_branch_name=None):
         self.cnf_path = cnf_path
         self.node_id = node_id
         self.conns = []
@@ -1449,6 +1452,7 @@ class DatabaseInstance:
         self.save_log_time = 0
         self.cmd_read_catalog = "true" if cmd_read_catalog else "false"
         self.eloq_dss_branch_name = eloq_dss_branch_name
+        self.store = store
         self.pid = -1
 
     # Warning: this function doesn't check the correctness
@@ -1482,8 +1486,10 @@ class DatabaseInstance:
         if self.dbtype == DBType.Mariadb:
             script += f"{self.install_path}/bin/mysqld --defaults-file={self.cnf_path}  &> {log_path}&"
         elif self.dbtype == DBType.Redis:
-            run_purger_str = "true" if run_purger else "false"
-            eloqkv_cmd = f"{self.install_path}/bin/eloqkv --config={self.cnf_path} --cmd_read_catalog={self.cmd_read_catalog} --rocksdb_cloud_run_purger={run_purger_str} --rocksdb_cloud_purger_periodicity_secs=30 --logtostderr=true"
+            eloqkv_cmd = f"{self.install_path}/bin/eloqkv --config={self.cnf_path} --cmd_read_catalog={self.cmd_read_catalog} --logtostderr=true"
+            if self.store == KVStore.EloqDssRocksdbCloudS3:
+               run_purger_str = "true" if run_purger else "false"
+               eloqkv_cmd += f" --rocksdb_cloud_run_purger={run_purger_str} --rocksdb_cloud_purger_periodicity_secs=30"
             if self.eloq_dss_branch_name:
                 eloqkv_cmd += f" --eloq_dss_branch_name={self.eloq_dss_branch_name}"
             script += f"{eloqkv_cmd} &>> {log_path} &"
@@ -1503,8 +1509,10 @@ class DatabaseInstance:
                 if self.dbtype == DBType.Mariadb:
                     pid_command = f"pgrep -n -f '{self.install_path}/bin/mysqld --defaults-file={self.cnf_path}'"
                 elif self.dbtype == DBType.Redis:
-                    run_purger_str = "true" if run_purger else "false"
-                    eloqkv_pattern = f"{self.install_path}/bin/eloqkv --config={self.cnf_path} --cmd_read_catalog={self.cmd_read_catalog} --rocksdb_cloud_run_purger={run_purger_str} --rocksdb_cloud_purger_periodicity_secs=30 --logtostderr=true"
+                    eloqkv_pattern = f"{self.install_path}/bin/eloqkv --config={self.cnf_path} --cmd_read_catalog={self.cmd_read_catalog} --logtostderr=true"
+                    if self.store == KVStore.EloqDssRocksdbCloudS3:
+                       run_purger_str = "true" if run_purger else "false"
+                       eloqkv_pattern += f" --rocksdb_cloud_run_purger={run_purger_str} --rocksdb_cloud_purger_periodicity_secs=30"
                     if self.eloq_dss_branch_name:
                         eloqkv_pattern += f" --eloq_dss_branch_name={self.eloq_dss_branch_name}"
                     pid_command = f"pgrep -n -f '{eloqkv_pattern}'"

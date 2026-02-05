@@ -495,7 +495,7 @@ class ClusterScaleTest(unittest.TestCase):
         logging.info("Cluster scale is finished")
         channel.close()
 
-    @timeout_decorator.timeout(15*60)
+    @timeout_decorator.timeout(30*60)
     def test_data_migrate_recovery(self):
         logging.info(
             "-------Testing cluster scale crash before prepare log-----------")

@@ -19,7 +19,7 @@ eloq_dynamodb_region=test
 #txlog_group_replica_num=1
 
 # rocksdb_cloud store
-rocksdb_cloud_bucket_prefix=eloq-
+rocksdb_cloud_bucket_prefix=eloqkv-
 rocksdb_cloud_bucket_name=test
 rocksdb_cloud_s3_endpoint_url=http://127.0.0.1:9900
 aws_access_key_id=minioadmin

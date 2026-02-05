@@ -15,7 +15,7 @@ enable_wal=true
 eloq_data_path=data
 event_dispatcher_num=1
 #auto_redirect=true
-txlog_rocksdb_cloud_bucket_prefix=eloq-
+txlog_rocksdb_cloud_bucket_prefix=eloqkv-
 txlog_rocksdb_cloud_bucket_name=test
 txlog_rocksdb_cloud_object_path=txlog
 txlog_rocksdb_cloud_s3_endpoint_url=http://127.0.0.1:9900
@@ -28,7 +28,7 @@ txlog_group_replica_num=3
 
 [store]
 # rocksdb_cloud store
-rocksdb_cloud_bucket_prefix=eloq-
+rocksdb_cloud_bucket_prefix=eloqkv-
 rocksdb_cloud_bucket_name=test
 rocksdb_cloud_object_path=dss
 rocksdb_cloud_s3_endpoint_url=http://127.0.0.1:9900
