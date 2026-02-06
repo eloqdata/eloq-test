@@ -25,3 +25,4 @@ txlog_group_replica_num=3
 # eloqstore
 aws_access_key_id=minioadmin
 aws_secret_key=minioadmin
+eloq_store_buffer_pool_size=8MB

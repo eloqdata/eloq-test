@@ -27,3 +27,4 @@ eloq_store_worker_num=1
 eloq_store_open_files_limit=1024
 aws_access_key_id=minioadmin
 aws_secret_key=minioadmin
+eloq_store_buffer_pool_size=8MB
