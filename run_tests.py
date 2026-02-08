@@ -27,7 +27,7 @@ def append_args(command, local_parser):
 
         if arg_value is not None:
             command += f"{arg_name} {arg_value} "
-    command += f"--bootstrap true"
+    command += f"--bootstrap false"
     return command
 
 
