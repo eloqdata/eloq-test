@@ -4,6 +4,7 @@ tests:
   - branching_snapshot_test.py
   - rocksdb_cloud_data_store_purger_test.py
   - log_archive_test.py
+  - dirty_memory_ckpt_test.py
   # - smoke_test.py
   # - cluster_rolling_upgrade.py
   # - cluster_scale_test.py

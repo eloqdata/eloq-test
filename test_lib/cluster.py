@@ -744,12 +744,15 @@ def convert_ip_port_list_to_tx_ip_port_list(ip_port_list: str) -> str:
     return delimiter.join(items)
 
 def build_redis_config(test_root_dir, runtime_dir, store: KVStore,
-                       node_id, redis_port, eloq_ip_list="", ng_replica_num=3,
-                       external_eloqdss_ip_port=None, enable_wal=True, enable_kv=True,
-                       archive_object_path=None, archive_move_interval_seconds=None,
-                       log_retention_days=None, log_purger_schedule=None,
-                       txlog_service_list="127.0.0.1:9000", txlog_group_replica_num=3,
-                       logserver_snapshot_interval=10):
+                        node_id, redis_port, eloq_ip_list="", ng_replica_num=3,
+                        external_eloqdss_ip_port=None, enable_wal=True, enable_kv=True,
+                        archive_object_path=None, archive_move_interval_seconds=None,
+                        log_retention_days=None, log_purger_schedule=None,
+                        txlog_service_list="127.0.0.1:9000", txlog_group_replica_num=3,
+                        logserver_snapshot_interval=10,
+                        checkpointer_interval=10,
+                        dirty_memory_check_interval=None,
+                        dirty_memory_size_threshold_mb=None):
     store_cfg = ""
     if store == KVStore.Cassandra:
         config_path = f"{test_root_dir}/storage.cnf"
@@ -861,7 +864,7 @@ tx_ip=127.0.0.1
 eloqkv_port={redis_port}
 tx_port={tx_port}
 core_number=2
-checkpointer_interval=10
+checkpointer_interval={checkpointer_interval}
 node_memory_limit_mb=4000
 enable_data_store={enable_kv_str}
 enable_wal={enable_wal_str}
@@ -891,6 +894,11 @@ txlog_rocksdb_cloud_s3_endpoint_url={read_config(config_path, "rocksdb_cloud_s3_
     if logserver_snapshot_interval is not None:
         contents += f"logserver_snapshot_interval={logserver_snapshot_interval}\n"
 
+    # Add dirty memory checkpoint configuration parameters if specified
+    if dirty_memory_check_interval is not None:
+        contents += f"dirty_memory_check_interval={dirty_memory_check_interval}\n"
+    if dirty_memory_size_threshold_mb is not None:
+        contents += f"dirty_memory_size_threshold_mb={dirty_memory_size_threshold_mb}\n"
 
     contents += f"""
 [cluster]
@@ -913,7 +921,10 @@ def build_redis_configs(test_root_dir, runtime_dir, start_nid, num_node, store: 
                             archive_object_path=None, archive_move_interval_seconds=None,
                             log_retention_days=None, log_purger_schedule=None,
                             txlog_service_list="127.0.0.1:9000", txlog_replica_num=3,
-                            logserver_snapshot_interval=10):
+                            logserver_snapshot_interval=10,
+                            checkpointer_interval=10,
+                            dirty_memory_check_interval=None,
+                            dirty_memory_size_threshold_mb=None):
     eloq_ip_list = ",".join(
         [f"127.0.0.1:{7379 + (i * 100)}" for i in range(start_nid,
                                                         start_nid + num_node)]
@@ -931,7 +942,10 @@ def build_redis_configs(test_root_dir, runtime_dir, start_nid, num_node, store: 
                             log_purger_schedule=log_purger_schedule,
                             txlog_service_list=txlog_service_list,
                             txlog_group_replica_num=txlog_replica_num,
-                            logserver_snapshot_interval=logserver_snapshot_interval)
+                            logserver_snapshot_interval=logserver_snapshot_interval,
+                            checkpointer_interval=checkpointer_interval,
+                            dirty_memory_check_interval=dirty_memory_check_interval,
+                            dirty_memory_size_threshold_mb=dirty_memory_size_threshold_mb)
 
 def build_redis_configs2(
     test_root_dir,
@@ -1204,7 +1218,7 @@ class MonoCluster:
                  setup_config: EloqkvConfig = None, external_eloqdss_ip_port=None, 
                  enable_wal=True, enable_kv=True, eloq_dss_branch_name=None, archive_config=None,
                  txlog_service_list="127.0.0.1:9000", txlog_group_replica_num=3,
-                 logserver_snapshot_interval=10):
+                 logserver_snapshot_interval=10, dirty_memory_config=None):
         self.install_path = install_path
         self.num_nodes = num_nodes
         self.database_instances = {}
@@ -1236,6 +1250,16 @@ class MonoCluster:
             archive_move_interval_seconds = archive_config.get('archive_move_interval_seconds')
             log_retention_days = archive_config.get('log_retention_days')
             log_purger_schedule = archive_config.get('log_purger_schedule')
+        
+        # Extract dirty memory checkpoint config if provided
+        checkpointer_interval = 10
+        dirty_memory_check_interval = None
+        dirty_memory_size_threshold_mb = None
+        
+        if dirty_memory_config:
+            checkpointer_interval = dirty_memory_config.get('checkpointer_interval', 10)
+            dirty_memory_check_interval = dirty_memory_config.get('dirty_memory_check_interval')
+            dirty_memory_size_threshold_mb = dirty_memory_config.get('dirty_memory_size_threshold_mb')
 
         if dbtype == DBType.Mariadb:
             build_mysql_configs(self.test_root_dir, self.runtime_dir,
@@ -1260,7 +1284,10 @@ class MonoCluster:
                     archive_object_path, archive_move_interval_seconds,
                     log_retention_days, log_purger_schedule,
                     self.txlog_service_list, self.txlog_group_replica_num,
-                    self.logserver_snapshot_interval
+                    self.logserver_snapshot_interval,
+                    checkpointer_interval,
+                    dirty_memory_check_interval,
+                    dirty_memory_size_threshold_mb
                 )
 
 

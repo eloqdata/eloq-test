@@ -402,7 +402,7 @@ def test_run(case: unittest.TestCase, test_root_dir, need_start_eloqdss_server =
 def setup_common(case: unittest.TestCase, test_root_dir,
                  txlog_service_list: str = None, txlog_replica_num: int = 0,
                  enable_wal=True, enable_kv=True, eloq_dss_branch_name=None,
-                 archive_config=None):
+                 archive_config=None, dirty_memory_config=None):
     setup_config = case.setup_config if hasattr(
         case, "setup_config") else None
     case.test_root_dir = test_root_dir
@@ -457,7 +457,8 @@ def setup_common(case: unittest.TestCase, test_root_dir,
             eloq_dss_branch_name=eloq_dss_branch_name,
             archive_config=archive_config,
             txlog_service_list=txlog_service_list,
-            txlog_group_replica_num=txlog_replica_num
+            txlog_group_replica_num=txlog_replica_num,
+            dirty_memory_config=dirty_memory_config
         )
         case.cluster.start_cluster()
 
@@ -486,7 +487,8 @@ def setup_common(case: unittest.TestCase, test_root_dir,
             external_eloqdss_ip_port=case.external_eloqdss_ip_port,
             enable_wal=case.enable_wal,
             enable_kv=case.enable_kv,
-            archive_config=archive_config
+            archive_config=archive_config,
+            dirty_memory_config=dirty_memory_config
         )
         case.cluster.start_cluster()
 
