@@ -20,11 +20,12 @@ class DirtyMemoryCkptTest(unittest.TestCase):
 
     # Test configuration - low threshold to trigger checkpoint quickly
     CHECKPOINTER_INTERVAL = 86400  # 1 day - effectively disables interval checkpoint
-    DIRTY_MEMORY_SIZE_THRESHOLD_MB = 5  # 5MB threshold
     DIRTY_MEMORY_CHECK_INTERVAL = 100  # Check every 100 AdjustDataKeyStats calls
+    DIRTY_MEMORY_SIZE_THRESHOLD_MB = 5  # 5MB threshold
+    MIN_CKPT_REQUEST_INTERVAL = 1  # 1 second - allow frequent checkpoint requests for test
     
     # Data to write - ~10MB to exceed 5MB threshold
-    NUM_KEYS = 200
+    NUM_KEYS = 5000
     VALUE_SIZE = 1024  # 1KB per key = ~10MB total
 
     @classmethod
@@ -38,7 +39,8 @@ class DirtyMemoryCkptTest(unittest.TestCase):
         dirty_memory_config = {
             'checkpointer_interval': cls.CHECKPOINTER_INTERVAL,
             'dirty_memory_check_interval': cls.DIRTY_MEMORY_CHECK_INTERVAL,
-            'dirty_memory_size_threshold_mb': cls.DIRTY_MEMORY_SIZE_THRESHOLD_MB
+            'dirty_memory_size_threshold_mb': cls.DIRTY_MEMORY_SIZE_THRESHOLD_MB,
+            'checkpointer_min_ckpt_request_interval': cls.MIN_CKPT_REQUEST_INTERVAL
         }
         
         setup_common(

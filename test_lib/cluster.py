@@ -752,7 +752,8 @@ def build_redis_config(test_root_dir, runtime_dir, store: KVStore,
                         logserver_snapshot_interval=10,
                         checkpointer_interval=10,
                         dirty_memory_check_interval=None,
-                        dirty_memory_size_threshold_mb=None):
+                        dirty_memory_size_threshold_mb=None,
+                        checkpointer_min_ckpt_request_interval=None):
     store_cfg = ""
     if store == KVStore.Cassandra:
         config_path = f"{test_root_dir}/storage.cnf"
@@ -899,6 +900,8 @@ txlog_rocksdb_cloud_s3_endpoint_url={read_config(config_path, "rocksdb_cloud_s3_
         contents += f"dirty_memory_check_interval={dirty_memory_check_interval}\n"
     if dirty_memory_size_threshold_mb is not None:
         contents += f"dirty_memory_size_threshold_mb={dirty_memory_size_threshold_mb}\n"
+    if checkpointer_min_ckpt_request_interval is not None:
+        contents += f"checkpointer_min_ckpt_request_interval={checkpointer_min_ckpt_request_interval}\n"
 
     contents += f"""
 [cluster]
@@ -924,7 +927,8 @@ def build_redis_configs(test_root_dir, runtime_dir, start_nid, num_node, store: 
                             logserver_snapshot_interval=10,
                             checkpointer_interval=10,
                             dirty_memory_check_interval=None,
-                            dirty_memory_size_threshold_mb=None):
+                            dirty_memory_size_threshold_mb=None,
+                            checkpointer_min_ckpt_request_interval=None):
     eloq_ip_list = ",".join(
         [f"127.0.0.1:{7379 + (i * 100)}" for i in range(start_nid,
                                                         start_nid + num_node)]
@@ -945,7 +949,8 @@ def build_redis_configs(test_root_dir, runtime_dir, start_nid, num_node, store: 
                             logserver_snapshot_interval=logserver_snapshot_interval,
                             checkpointer_interval=checkpointer_interval,
                             dirty_memory_check_interval=dirty_memory_check_interval,
-                            dirty_memory_size_threshold_mb=dirty_memory_size_threshold_mb)
+                            dirty_memory_size_threshold_mb=dirty_memory_size_threshold_mb,
+                            checkpointer_min_ckpt_request_interval=checkpointer_min_ckpt_request_interval)
 
 def build_redis_configs2(
     test_root_dir,
@@ -1255,11 +1260,13 @@ class MonoCluster:
         checkpointer_interval = 10
         dirty_memory_check_interval = None
         dirty_memory_size_threshold_mb = None
+        checkpointer_min_ckpt_request_interval = None
         
         if dirty_memory_config:
             checkpointer_interval = dirty_memory_config.get('checkpointer_interval', 10)
             dirty_memory_check_interval = dirty_memory_config.get('dirty_memory_check_interval')
             dirty_memory_size_threshold_mb = dirty_memory_config.get('dirty_memory_size_threshold_mb')
+            checkpointer_min_ckpt_request_interval = dirty_memory_config.get('checkpointer_min_ckpt_request_interval')
 
         if dbtype == DBType.Mariadb:
             build_mysql_configs(self.test_root_dir, self.runtime_dir,
@@ -1287,7 +1294,8 @@ class MonoCluster:
                     self.logserver_snapshot_interval,
                     checkpointer_interval,
                     dirty_memory_check_interval,
-                    dirty_memory_size_threshold_mb
+                    dirty_memory_size_threshold_mb,
+                    checkpointer_min_ckpt_request_interval
                 )
 
 
