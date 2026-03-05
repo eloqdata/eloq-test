@@ -172,4 +172,9 @@ if __name__ == "__main__":
     node_count = len(StandbyTestWithFailover.setup_config.nodes_to_start)
 
     test_prep(StandbyTestWithFailover, test_root_dir, file_name, num_nodes=node_count)
-    test_run(StandbyTestWithFailover, test_root_dir)
+    # need_start_eloqdss_server = True
+    # if StandbyTestWithFailover.storage == KVStore.EloqDssEloqStore:
+    #     need_start_eloqdss_server = False
+    # test_run(StandbyTestWithFailover, test_root_dir, 
+    #         need_start_eloqdss_server=need_start_eloqdss_server)
+    test_run(StandbyTestWithFailover, test_root_dir, need_start_eloqdss_server=False)

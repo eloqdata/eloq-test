@@ -520,10 +520,32 @@ class EloqDssRocksdbCloudS3Storage(Storage):
 
 class EloqDssEloqStoreStorage(Storage):
     def __init__(self, test_root_dir):
-        self.worker_num = read_config(f"{test_root_dir}/storage.cnf", "eloqstore_worker_num=")
+        # self.worker_num = read_config(f"{test_root_dir}/storage.cnf", "eloqstore_worker_num=")
         self.store_path = read_config(f"{test_root_dir}/storage.cnf", "eloqstore_data_path=")
         self.open_files_limit = read_config(f"{test_root_dir}/storage.cnf", "eloqstore_open_files_limit=")
         self.data_dir = f"{test_root_dir}/runtime/eloq_dss/{self.store_path}"
+
+        eloq_store_cloud_endpoint = read_config(
+            f"{test_root_dir}/storage.cnf", "eloq_store_cloud_endpoint=")
+        if eloq_store_cloud_endpoint.find("http://")==0:
+            self.secure = False
+            self.s3_endpoint = eloq_store_cloud_endpoint.lstrip("http://")
+        elif eloq_store_cloud_endpoint.find("https://")==0:
+            self.secure = True
+            self.s3_endpoint = eloq_store_cloud_endpoint.lstrip("https://")
+
+        eloq_store_cloud_store_path = read_config(
+            f"{test_root_dir}/storage.cnf", "eloq_store_cloud_store_path=")
+        self.bucket_name = eloq_store_cloud_store_path.split("/")[0]
+        
+        self.eloq_store_cloud_access_key = read_config(
+            f"{test_root_dir}/storage.cnf", "eloq_store_cloud_access_key=")
+        self.eloq_store_cloud_secret_key = read_config(
+            f"{test_root_dir}/storage.cnf", "eloq_store_cloud_secret_key=")
+        self.client = minio.Minio(self.s3_endpoint, 
+                                  access_key=self.eloq_store_cloud_access_key,
+                                  secret_key=self.eloq_store_cloud_secret_key, 
+                                  secure=self.secure )
 
     def start(self):
         if not os.path.exists(self.data_dir):
@@ -542,6 +564,15 @@ class EloqDssEloqStoreStorage(Storage):
                 f"EloqStore storage path is not empty before bootstrap")
 
     def clean_up(self):
+        if not self.client.bucket_exists(self.bucket_name):
+            logging.info(f"rocksdbcloud cleanup: s3 bucket {self.bucket_name} not exists")
+            return        
+        objects_to_delete = self.client.list_objects(self.bucket_name, recursive=True)
+        for obj in objects_to_delete:
+            self.client.remove_object(self.bucket_name, obj.object_name)
+        self.client.remove_bucket(self.bucket_name)
+        logging.info(f"cloud bucket#{self.bucket_name} has been cleaned up.")
+
         if os.path.exists(self.data_dir):
             logging.info(f"clean directory: {self.data_dir}")
             shutil.rmtree(self.data_dir)
@@ -614,24 +645,38 @@ def bootstrap(install_path, num_nodes, test_root_dir, store: KVStore, dbtype: DB
             extra_cmd_config += f" --rocksdb_storage_path={rocksdb_data0_path}"
         elif store == KVStore.EloqDssRocksdbCloudS3 or store == KVStore.EloqDssEloqStore:
             extra_cmd_config += f" --eloq_data_path={data_path0}"
-            if use_inprocess_eloqdss and store == KVStore.EloqDssRocksdbCloudS3:
-                # Read S3 parameters from bootstrap config file
-                rocksdb_cloud_bucket_prefix = read_config(config0_path, "rocksdb_cloud_bucket_prefix=")
-                rocksdb_cloud_bucket_name = read_config(config0_path, "rocksdb_cloud_bucket_name=")
-                rocksdb_cloud_s3_endpoint_url = read_config(config0_path, "rocksdb_cloud_s3_endpoint_url=")
-                aws_access_key_id = read_config(config0_path, "aws_access_key_id=")
-                aws_secret_key = read_config(config0_path, "aws_secret_key=")
-                
-                extra_cmd_config += f" --rocksdb_cloud_bucket_prefix={rocksdb_cloud_bucket_prefix}"
-                extra_cmd_config += f" --rocksdb_cloud_bucket_name={rocksdb_cloud_bucket_name}"
-                extra_cmd_config += f" --rocksdb_cloud_object_path=dss"
-                extra_cmd_config += f" --rocksdb_cloud_s3_endpoint_url={rocksdb_cloud_s3_endpoint_url}"
-                extra_cmd_config += f" --txlog_rocksdb_cloud_bucket_prefix={rocksdb_cloud_bucket_prefix}"
-                extra_cmd_config += f" --txlog_rocksdb_cloud_bucket_name={rocksdb_cloud_bucket_name}"
-                extra_cmd_config += f" --txlog_rocksdb_cloud_object_path=txlog"
-                extra_cmd_config += f" --txlog_rocksdb_cloud_s3_endpoint_url={rocksdb_cloud_s3_endpoint_url}"
-                extra_cmd_config += f" --aws_access_key_id={aws_access_key_id}"
-                extra_cmd_config += f" --aws_secret_key={aws_secret_key}"
+            if use_inprocess_eloqdss:
+                if store == KVStore.EloqDssRocksdbCloudS3:
+                    # Read S3 parameters from bootstrap config file
+                    rocksdb_cloud_bucket_prefix = read_config(config0_path, "rocksdb_cloud_bucket_prefix=")
+                    rocksdb_cloud_bucket_name = read_config(config0_path, "rocksdb_cloud_bucket_name=")
+                    rocksdb_cloud_s3_endpoint_url = read_config(config0_path, "rocksdb_cloud_s3_endpoint_url=")
+                    aws_access_key_id = read_config(config0_path, "aws_access_key_id=")
+                    aws_secret_key = read_config(config0_path, "aws_secret_key=")
+                    
+                    extra_cmd_config += f" --rocksdb_cloud_bucket_prefix={rocksdb_cloud_bucket_prefix}"
+                    extra_cmd_config += f" --rocksdb_cloud_bucket_name={rocksdb_cloud_bucket_name}"
+                    extra_cmd_config += f" --rocksdb_cloud_object_path=dss"
+                    extra_cmd_config += f" --rocksdb_cloud_s3_endpoint_url={rocksdb_cloud_s3_endpoint_url}"
+                    extra_cmd_config += f" --txlog_rocksdb_cloud_bucket_prefix={rocksdb_cloud_bucket_prefix}"
+                    extra_cmd_config += f" --txlog_rocksdb_cloud_bucket_name={rocksdb_cloud_bucket_name}"
+                    extra_cmd_config += f" --txlog_rocksdb_cloud_object_path=txlog"
+                    extra_cmd_config += f" --txlog_rocksdb_cloud_s3_endpoint_url={rocksdb_cloud_s3_endpoint_url}"
+                    extra_cmd_config += f" --aws_access_key_id={aws_access_key_id}"
+                    extra_cmd_config += f" --aws_secret_key={aws_secret_key}"
+                elif store == KVStore.EloqDssEloqStore:
+                    eloq_store_cloud_endpoint = read_config(config0_path, "eloq_store_cloud_endpoint=")
+                    eloq_store_cloud_access_key = read_config(config0_path, "eloq_store_cloud_access_key=")
+                    eloq_store_cloud_secret_key = read_config(config0_path, "eloq_store_cloud_secret_key=")
+                    eloq_store_cloud_store_path = read_config(config0_path, "eloq_store_cloud_store_path=")
+                    eloq_store_open_files_limit = read_config(config0_path, "eloqstore_open_files_limit=")
+                    eloq_store_buffer_pool_size = read_config(config0_path, "eloqstore_buffer_pool_size=")
+                    extra_cmd_config += f" --eloq_store_cloud_endpoint={eloq_store_cloud_endpoint}"
+                    extra_cmd_config += f" --eloq_store_cloud_access_key={eloq_store_cloud_access_key}"
+                    extra_cmd_config += f" --eloq_store_cloud_secret_key={eloq_store_cloud_secret_key}"
+                    extra_cmd_config += f" --eloq_store_cloud_store_path={eloq_store_cloud_store_path}"
+                    extra_cmd_config += f" --eloq_store_open_files_limit={eloq_store_open_files_limit}"
+                    extra_cmd_config += f" --eloq_store_buffer_pool_size={eloq_store_buffer_pool_size}"
             elif external_eloqdss_ip_port:
                 extra_cmd_config += f" --eloq_dss_peer_node={external_eloqdss_ip_port}"
 
@@ -815,35 +860,25 @@ rocksdb_cloud_purger_periodicity_secs={read_config(config_path, "rocksdb_cloud_p
         store_cfg = f"""
 [store]
 # eloqstore
-"""
-        if not external_eloqdss_ip_port:
-            if node_id == 1:
-                assert (redis_port == 7479)
-                ds_endpoint = "127.0.0.1:17486"
-                build_dss_config(f"{runtime_dir}/data_store_config_{node_id}.ini", 
-                            ds_endpoint,
-                            [[ds_endpoint]], 
-                            ["read_write"])
-                store_cfg += f"""
-eloq_store_worker_num={read_config(config_path, "eloqstore_worker_num=")}
-eloq_store_data_path={runtime_dir}/test_data/datafarm{node_id}/{read_config(config_path, "eloqstore_data_path=")}
-eloq_store_open_files_limit={read_config(config_path, "eloqstore_open_files_limit=")}
-"""
-            else:
-                store_cfg += f"""
-eloq_store_worker_num={read_config(config_path, "eloqstore_worker_num=")}
-eloq_store_data_path={runtime_dir}/test_data/datafarm{node_id}/{read_config(config_path, "eloqstore_data_path=")}
-eloq_store_open_files_limit={read_config(config_path, "eloqstore_open_files_limit=")}
-"""
-                store_cfg += "\n"
-                store_cfg += "eloq_dss_peer_node=127.0.0.1:17486"
-                store_cfg += "\n"
-        else:
-            store_cfg += "\n"
-            store_cfg += f"eloq_store_worker_num=1"
-            store_cfg += "\n"
+"""        
+        if external_eloqdss_ip_port:
             store_cfg += f"eloq_dss_peer_node={external_eloqdss_ip_port}"
             store_cfg += "\n"
+        else:
+            eloq_store_cloud_endpoint=read_config(config_path, "eloq_store_cloud_endpoint=")
+            eloq_store_cloud_access_key=read_config(config_path, "eloq_store_cloud_access_key=")
+            eloq_store_cloud_secret_key=read_config(config_path, "eloq_store_cloud_secret_key=")
+            eloq_store_cloud_store_path=read_config(config_path, "eloq_store_cloud_store_path=")
+            eloq_store_worker_num=2
+            eloq_store_open_files_limit=read_config(config_path, "eloqstore_open_files_limit=")
+            store_cfg += f"""
+eloq_store_cloud_endpoint={eloq_store_cloud_endpoint}
+eloq_store_cloud_access_key={eloq_store_cloud_access_key}
+eloq_store_cloud_secret_key={eloq_store_cloud_secret_key}
+eloq_store_cloud_store_path={eloq_store_cloud_store_path}
+eloq_store_worker_num={eloq_store_worker_num}
+eloq_store_open_files_limit={eloq_store_open_files_limit}
+"""
     else:
         print("Unsupport kvstore type: ", store)
         assert False
@@ -1063,12 +1098,25 @@ aws_secret_key={read_config(config_path, "aws_secret_key=")}
 # eloqstore
 eloq_store_worker_num=1
 """
-            if not external_eloqdss_ip_port:
-                assert False
-            else:
+            if external_eloqdss_ip_port:
                 store_cfg += "\n"
                 store_cfg += f"eloq_dss_peer_node={external_eloqdss_ip_port}"
                 store_cfg += "\n"
+            else:                            
+                eloq_store_cloud_endpoint=read_config(config_path, "eloq_store_cloud_endpoint=")
+                eloq_store_cloud_access_key=read_config(config_path, "eloq_store_cloud_access_key=")
+                eloq_store_cloud_secret_key=read_config(config_path, "eloq_store_cloud_secret_key=")
+                eloq_store_cloud_store_path=read_config(config_path, "eloq_store_cloud_store_path=")
+                eloq_store_worker_num=2
+                eloq_store_open_files_limit=read_config(config_path, "eloqstore_open_files_limit=")
+                store_cfg += f"""
+eloq_store_cloud_endpoint={eloq_store_cloud_endpoint}
+eloq_store_cloud_access_key={eloq_store_cloud_access_key}
+eloq_store_cloud_secret_key={eloq_store_cloud_secret_key}
+eloq_store_cloud_store_path={eloq_store_cloud_store_path}
+eloq_store_worker_num={eloq_store_worker_num}
+eloq_store_open_files_limit={eloq_store_open_files_limit}
+"""
         else:
             print(f"Unsupport kvstore type: ", store)
             assert False

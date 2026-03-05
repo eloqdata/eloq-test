@@ -23,8 +23,11 @@ tx_ip_port_list=127.0.0.1:17479
 
 [store]
 # eloqstore
-eloq_store_worker_num=1
-eloq_store_open_files_limit=1024
-aws_access_key_id=minioadmin
-aws_secret_key=minioadmin
-eloq_store_buffer_pool_size=8MB
+eloqstore_worker_num=2
+eloqstore_data_path=eloqstore_data
+eloqstore_open_files_limit=1024
+eloqstore_buffer_pool_size=128MB
+eloq_store_cloud_endpoint=http://127.0.0.1:9900
+eloq_store_cloud_access_key=minioadmin
+eloq_store_cloud_secret_key=minioadmin
+eloq_store_cloud_store_path=eloq-test-eloqstore
