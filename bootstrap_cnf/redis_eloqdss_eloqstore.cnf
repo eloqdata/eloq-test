@@ -22,6 +22,8 @@ tx_ip_port_list=127.0.0.1:17479
 #txlog_group_replica_num=1
 
 [store]
+aws_access_key_id=minioadmin
+aws_secret_key=minioadmin
 # eloqstore
 eloqstore_worker_num=2
 eloqstore_data_path=eloqstore_data
