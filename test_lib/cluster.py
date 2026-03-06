@@ -865,6 +865,12 @@ rocksdb_cloud_purger_periodicity_secs={read_config(config_path, "rocksdb_cloud_p
             store_cfg += f"eloq_dss_peer_node={external_eloqdss_ip_port}"
             store_cfg += "\n"
         else:
+            # these are used by txlog-with-rocksdb_cloud``
+            store_cfg += """
+aws_access_key_id={read_config(config_path, "aws_access_key_id=")}
+aws_secret_key={read_config(config_path, "aws_secret_key=")}
+"""
+            
             eloq_store_cloud_endpoint=read_config(config_path, "eloq_store_cloud_endpoint=")
             eloq_store_cloud_access_key=read_config(config_path, "eloq_store_cloud_access_key=")
             eloq_store_cloud_secret_key=read_config(config_path, "eloq_store_cloud_secret_key=")
@@ -1031,7 +1037,7 @@ eloq_data_path={runtime_dir}/test_data/datafarm{node_id}
 event_dispatcher_num=1
 auto_redirect=true
 """
-        if store == KVStore.EloqDssRocksdbCloudS3:
+        if store == KVStore.EloqDssRocksdbCloudS3 or store == KVStore.EloqDssEloqStore:
            config_path = f"{test_root_dir}/storage.cnf"
            contents += f"""
 txlog_rocksdb_cloud_bucket_prefix={read_config(config_path, "rocksdb_cloud_bucket_prefix=")}
@@ -1102,7 +1108,12 @@ eloq_store_worker_num=1
                 store_cfg += "\n"
                 store_cfg += f"eloq_dss_peer_node={external_eloqdss_ip_port}"
                 store_cfg += "\n"
-            else:                            
+            else:
+                # these are used by txlog-with-rocksdb_cloud
+                store_cfg += f"""
+aws_access_key_id={read_config(config_path, "aws_access_key_id=")}
+aws_secret_key={read_config(config_path, "aws_secret_key=")}
+"""                       
                 eloq_store_cloud_endpoint=read_config(config_path, "eloq_store_cloud_endpoint=")
                 eloq_store_cloud_access_key=read_config(config_path, "eloq_store_cloud_access_key=")
                 eloq_store_cloud_secret_key=read_config(config_path, "eloq_store_cloud_secret_key=")
