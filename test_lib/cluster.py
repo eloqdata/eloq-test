@@ -1102,7 +1102,6 @@ aws_secret_key={read_config(config_path, "aws_secret_key=")}
             store_cfg = f"""
 [store]
 # eloqstore
-eloq_store_worker_num=1
 """
             if external_eloqdss_ip_port:
                 store_cfg += "\n"
