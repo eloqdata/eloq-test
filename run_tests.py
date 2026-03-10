@@ -229,18 +229,9 @@ if __name__ == "__main__":
         elif parsed_args.group == "standby":
             if dbtype_enum != DBType.Redis:
                 raise RuntimeError("Standby tests are only supported for Redis")
-            
-            # For standby tests with EloqDssRocksdbCloudS3, use in-process data store service (no eloqdss_instance needed)
-            # For EloqDssEloqStore, we still need to start eloqdss_instance
-            use_inprocess_eloqdss = storage_enum == KVStore.EloqDssRocksdbCloudS3
-            if storage_enum == KVStore.EloqDssEloqStore:
-                # before bootstrap, must start eloqdss-server
-                eloqdss_instance = EloqDssInstance(parsed_args.install_path, test_root_dir, storage_enum)
-                external_eloqdss_ip_port = "127.0.0.1:9100"
-                eloqdss_instance.start()
-                eloqdss_instance.wait_connected()
-            elif use_inprocess_eloqdss:
-                external_eloqdss_ip_port = None
+                   
+            use_inprocess_eloqdss = True
+            external_eloqdss_ip_port = None
 
             bootstrap(
                 parsed_args.install_path,

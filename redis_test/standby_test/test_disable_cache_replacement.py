@@ -30,4 +30,4 @@ if __name__ == "__main__":
 
     test_prep(StandbyTestWithoutCacheReplacement, test_root_dir,
               file_name, num_nodes=node_count)
-    test_run(StandbyTestWithoutCacheReplacement, test_root_dir)
+    test_run(StandbyTestWithoutCacheReplacement, test_root_dir, need_start_eloqdss_server=False)
