@@ -228,7 +228,6 @@ def read_config(file_path, line_start, raise_error=True):
             raise RuntimeError("Cannot find target line when read_config()")
         else:
             return ""
-
     return target_line.split("=")[1]
 
 
@@ -1118,7 +1117,11 @@ eloq_data_path={runtime_dir}/test_data/datafarm{node_id}
 event_dispatcher_num=1
 auto_redirect=true
 """
-        if store == KVStore.EloqDssRocksdbCloudS3 or store == KVStore.EloqDssEloqStoreCloud:
+        if store in (
+            KVStore.EloqDssRocksdbCloudS3,
+            KVStore.EloqDssEloqStoreLocal,
+            KVStore.EloqDssEloqStoreCloud,
+        ):
            config_path = f"{test_root_dir}/storage.cnf"
            contents += f"""
 txlog_rocksdb_cloud_bucket_prefix={read_config(config_path, "rocksdb_cloud_bucket_prefix=")}
