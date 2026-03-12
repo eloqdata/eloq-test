@@ -187,7 +187,7 @@ def get_config_name(num_nodes, dbtype: DBType, store: KVStore):
     return config0_name
 
 
-def read_config(file_path, line_start):
+def read_config(file_path, line_start, raise_error=True):
     target_line = None
     with open(file_path, "r") as file:
         file_contents = file.read()
@@ -195,7 +195,11 @@ def read_config(file_path, line_start):
             if line.startswith(line_start):
                 target_line = line
     if target_line is None:
-        raise RuntimeError("Cannot find target line when read_config()")
+        if raise_error:
+            raise RuntimeError("Cannot find target line when read_config()")
+        else:
+            return ""
+    
     return target_line.split("=")[1]
 
 
@@ -534,9 +538,10 @@ class EloqDssEloqStoreStorage(Storage):
             self.secure = True
             self.s3_endpoint = eloq_store_cloud_endpoint.lstrip("https://")
 
-        eloq_store_cloud_store_path = read_config(
-            f"{test_root_dir}/storage.cnf", "eloq_store_cloud_store_path=")
-        self.bucket_name = eloq_store_cloud_store_path.split("/")[0]
+        # eloq_store_cloud_store_path = read_config(
+        #     f"{test_root_dir}/storage.cnf", "eloq_store_cloud_store_path=")
+        # self.bucket_name = eloq_store_cloud_store_path.split("/")[0]
+        self.bucket_name = ""
         
         self.eloq_store_cloud_access_key = read_config(
             f"{test_root_dir}/storage.cnf", "eloq_store_cloud_access_key=")
@@ -564,14 +569,15 @@ class EloqDssEloqStoreStorage(Storage):
                 f"EloqStore storage path is not empty before bootstrap")
 
     def clean_up(self):
-        if not self.client.bucket_exists(self.bucket_name):
-            logging.info(f"rocksdbcloud cleanup: s3 bucket {self.bucket_name} not exists")
-            return        
-        objects_to_delete = self.client.list_objects(self.bucket_name, recursive=True)
-        for obj in objects_to_delete:
-            self.client.remove_object(self.bucket_name, obj.object_name)
-        self.client.remove_bucket(self.bucket_name)
-        logging.info(f"cloud bucket#{self.bucket_name} has been cleaned up.")
+        if self.bucket_name:
+            if not self.client.bucket_exists(self.bucket_name):
+                logging.info(f"rocksdbcloud cleanup: s3 bucket {self.bucket_name} not exists")
+                return        
+            objects_to_delete = self.client.list_objects(self.bucket_name, recursive=True)
+            for obj in objects_to_delete:
+                self.client.remove_object(self.bucket_name, obj.object_name)
+            self.client.remove_bucket(self.bucket_name)
+            logging.info(f"cloud bucket#{self.bucket_name} has been cleaned up.")
 
         if os.path.exists(self.data_dir):
             logging.info(f"clean directory: {self.data_dir}")
@@ -668,13 +674,13 @@ def bootstrap(install_path, num_nodes, test_root_dir, store: KVStore, dbtype: DB
                     eloq_store_cloud_endpoint = read_config(config0_path, "eloq_store_cloud_endpoint=")
                     eloq_store_cloud_access_key = read_config(config0_path, "eloq_store_cloud_access_key=")
                     eloq_store_cloud_secret_key = read_config(config0_path, "eloq_store_cloud_secret_key=")
-                    eloq_store_cloud_store_path = read_config(config0_path, "eloq_store_cloud_store_path=")
+                    # eloq_store_cloud_store_path = read_config(config0_path, "eloq_store_cloud_store_path=")
                     eloq_store_open_files_limit = read_config(config0_path, "eloqstore_open_files_limit=")
                     eloq_store_buffer_pool_size = read_config(config0_path, "eloqstore_buffer_pool_size=")
                     extra_cmd_config += f" --eloq_store_cloud_endpoint={eloq_store_cloud_endpoint}"
                     extra_cmd_config += f" --eloq_store_cloud_access_key={eloq_store_cloud_access_key}"
                     extra_cmd_config += f" --eloq_store_cloud_secret_key={eloq_store_cloud_secret_key}"
-                    extra_cmd_config += f" --eloq_store_cloud_store_path={eloq_store_cloud_store_path}"
+                    # extra_cmd_config += f" --eloq_store_cloud_store_path={eloq_store_cloud_store_path}"
                     extra_cmd_config += f" --eloq_store_open_files_limit={eloq_store_open_files_limit}"
                     extra_cmd_config += f" --eloq_store_buffer_pool_size={eloq_store_buffer_pool_size}"
             elif external_eloqdss_ip_port:
@@ -874,14 +880,15 @@ aws_secret_key={read_config(config_path, "aws_secret_key=")}
             eloq_store_cloud_endpoint=read_config(config_path, "eloq_store_cloud_endpoint=")
             eloq_store_cloud_access_key=read_config(config_path, "eloq_store_cloud_access_key=")
             eloq_store_cloud_secret_key=read_config(config_path, "eloq_store_cloud_secret_key=")
-            eloq_store_cloud_store_path=read_config(config_path, "eloq_store_cloud_store_path=")
+            # eloq_store_cloud_store_path=read_config(config_path, "eloq_store_cloud_store_path=")
+            eloq_store_cloud_store_path=""
             eloq_store_worker_num=2
             eloq_store_open_files_limit=read_config(config_path, "eloqstore_open_files_limit=")
             store_cfg += f"""
 eloq_store_cloud_endpoint={eloq_store_cloud_endpoint}
 eloq_store_cloud_access_key={eloq_store_cloud_access_key}
 eloq_store_cloud_secret_key={eloq_store_cloud_secret_key}
-eloq_store_cloud_store_path={eloq_store_cloud_store_path}
+# eloq_store_cloud_store_path={eloq_store_cloud_store_path}
 eloq_store_worker_num={eloq_store_worker_num}
 eloq_store_open_files_limit={eloq_store_open_files_limit}
 """
@@ -1116,14 +1123,15 @@ aws_secret_key={read_config(config_path, "aws_secret_key=")}
                 eloq_store_cloud_endpoint=read_config(config_path, "eloq_store_cloud_endpoint=")
                 eloq_store_cloud_access_key=read_config(config_path, "eloq_store_cloud_access_key=")
                 eloq_store_cloud_secret_key=read_config(config_path, "eloq_store_cloud_secret_key=")
-                eloq_store_cloud_store_path=read_config(config_path, "eloq_store_cloud_store_path=")
+                # eloq_store_cloud_store_path=read_config(config_path, "eloq_store_cloud_store_path=")
+                eloq_store_cloud_store_path=""
                 eloq_store_worker_num=2
                 eloq_store_open_files_limit=read_config(config_path, "eloqstore_open_files_limit=")
                 store_cfg += f"""
 eloq_store_cloud_endpoint={eloq_store_cloud_endpoint}
 eloq_store_cloud_access_key={eloq_store_cloud_access_key}
 eloq_store_cloud_secret_key={eloq_store_cloud_secret_key}
-eloq_store_cloud_store_path={eloq_store_cloud_store_path}
+# eloq_store_cloud_store_path={eloq_store_cloud_store_path}
 eloq_store_worker_num={eloq_store_worker_num}
 eloq_store_open_files_limit={eloq_store_open_files_limit}
 """

@@ -37,4 +37,4 @@ eloqstore_buffer_pool_size=128MB
 eloq_store_cloud_endpoint=http://127.0.0.1:9900
 eloq_store_cloud_access_key=minioadmin
 eloq_store_cloud_secret_key=minioadmin
-eloq_store_cloud_store_path=eloq-test-eloqstore
+#eloq_store_cloud_store_path=eloq-test-eloqstore
