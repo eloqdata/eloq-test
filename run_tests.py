@@ -76,8 +76,10 @@ if __name__ == "__main__":
         storage_engine = RocksdbStorage(test_root_dir)
     elif parsed_args.storage == "eloqdss-rocksdb-cloud-s3":
         storage_engine = EloqDssRocksdbCloudS3Storage(test_root_dir)
-    elif parsed_args.storage == "eloqdss-eloqstore":
-        storage_engine = EloqDssEloqStoreStorage(test_root_dir)
+    elif parsed_args.storage == "eloqdss-eloqstore-local":
+        storage_engine = EloqDssEloqStoreLocalStorage(test_root_dir)
+    elif parsed_args.storage == "eloqdss-eloqstore-cloud":
+        storage_engine = EloqDssEloqStoreCloudStorage(test_root_dir)
     storage_enum = KVStore.from_arg(parsed_args.storage)
     dbtype_enum = DBType.from_arg(parsed_args.dbtype)
 
@@ -105,7 +107,11 @@ if __name__ == "__main__":
         eloqdss_instance=None
         external_eloqdss_ip_port=None
         if parsed_args.group is None:
-            if storage_enum == KVStore.EloqDssRocksdbCloudS3 or storage_enum == KVStore.EloqDssEloqStore:
+            if storage_enum in (
+                KVStore.EloqDssRocksdbCloudS3,
+                KVStore.EloqDssEloqStoreLocal,
+                KVStore.EloqDssEloqStoreCloud,
+            ):
                 # before bootstrap, must start eloqdss-server
                 eloqdss_instance = EloqDssInstance(parsed_args.install_path, test_root_dir, storage_enum)
                 external_eloqdss_ip_port = "127.0.0.1:9100"
@@ -164,7 +170,11 @@ if __name__ == "__main__":
             storage_engine.clean_up()
 
         elif parsed_args.group == "single":
-            if storage_enum == KVStore.EloqDssRocksdbCloudS3 or storage_enum == KVStore.EloqDssEloqStore:
+            if storage_enum in (
+                KVStore.EloqDssRocksdbCloudS3,
+                KVStore.EloqDssEloqStoreLocal,
+                KVStore.EloqDssEloqStoreCloud,
+            ):
                 # before bootstrap, must start eloqdss-server
                 eloqdss_instance = EloqDssInstance(parsed_args.install_path, test_root_dir, storage_enum)
                 external_eloqdss_ip_port = "127.0.0.1:9100"
@@ -196,7 +206,11 @@ if __name__ == "__main__":
             storage_engine.clean_up()
 
         elif parsed_args.group == "multiple":
-            if storage_enum == KVStore.EloqDssRocksdbCloudS3 or storage_enum == KVStore.EloqDssEloqStore:
+            if storage_enum in (
+                KVStore.EloqDssRocksdbCloudS3,
+                KVStore.EloqDssEloqStoreLocal,
+                KVStore.EloqDssEloqStoreCloud,
+            ):
                 # before bootstrap, must start eloqdss-server
                 eloqdss_instance = EloqDssInstance(parsed_args.install_path, test_root_dir, storage_enum)
                 external_eloqdss_ip_port = "127.0.0.1:9100"
