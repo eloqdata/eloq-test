@@ -630,7 +630,6 @@ class EloqDssEloqStoreCloudStorage(Storage):
                 f"EloqStore storage path is not empty before bootstrap")
 
     def clean_up(self):
-        print("clean bucket:", self.bucket_name)
         if self.bucket_name:
             if not self.client.bucket_exists(self.bucket_name):
                 logging.info(f"rocksdbcloud cleanup: s3 bucket {self.bucket_name} not exists")
