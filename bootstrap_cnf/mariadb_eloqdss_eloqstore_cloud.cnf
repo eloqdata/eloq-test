@@ -30,3 +30,4 @@ eloq_node_memory_limit_mb=4000
 
 eloq_kv_storage=eloqds
 eloq_dss_peer_node=127.0.0.1:9100
+eloq_store_pages_per_file_shift=4

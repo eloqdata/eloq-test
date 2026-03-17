@@ -599,7 +599,11 @@ if __name__ == "__main__":
     file_name = os.path.splitext(os.path.basename(__file__))[0]
 
     test_prep(DataStoreScaleTest, test_root_dir, file_name, num_nodes=1)
-    if DataStoreScaleTest.storage not in [KVStore.EloqDssRocksdbCloudS3, KVStore.EloqDssEloqStore]:
+    if DataStoreScaleTest.storage not in [
+        KVStore.EloqDssRocksdbCloudS3,
+        KVStore.EloqDssEloqStoreLocal,
+        KVStore.EloqDssEloqStoreCloud,
+    ]:
         logging.info(f"Skip DataStoreScaleTest for storage {DataStoreScaleTest.storage}")
         sys.exit()
 

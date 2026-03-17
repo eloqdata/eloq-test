@@ -16,10 +16,10 @@ txlog_rocksdb_cloud_object_path=txlog
 txlog_rocksdb_cloud_s3_endpoint_url=http://127.0.0.1:9900
 
 [cluster]
-ip_port_list=127.0.0.1:7479
-tx_ip_port_list=127.0.0.1:17479
-#txlog_service_list=127.0.0.1:9000
-#txlog_group_replica_num=1
+ip_port_list=127.0.0.1:7479,127.0.0.1:7579,127.0.0.1:7679
+tx_ip_port_list=127.0.0.1:17479,127.0.0.1:17579,127.0.0.1:17679
+# txlog_service_list=127.0.0.1:9000
+txlog_group_replica_num=3
 
 [store]
 # these are used by txlog-with-rocksdb_cloud
@@ -34,6 +34,7 @@ eloqstore_worker_num=2
 eloqstore_data_path=eloqstore_data
 eloqstore_open_files_limit=1024
 eloqstore_buffer_pool_size=128MB
+eloq_store_pages_per_file_shift=4
 eloq_store_cloud_endpoint=http://127.0.0.1:9900
 eloq_store_cloud_access_key=minioadmin
 eloq_store_cloud_secret_key=minioadmin

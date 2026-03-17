@@ -160,7 +160,14 @@ class BaseParser:
         )
         parser.add_argument(
             "--storage",
-            choices=["cassandra", "dynamo", "rocksdb", "eloqdss-rocksdb-cloud-s3", "eloqdss-eloqstore"],
+            choices=[
+                "cassandra",
+                "dynamo",
+                "rocksdb",
+                "eloqdss-rocksdb-cloud-s3",
+                "eloqdss-eloqstore-local",
+                "eloqdss-eloqstore-cloud",
+            ],
             default="cassandra",
             help="Specify the storage engine",
         )
@@ -223,8 +230,10 @@ class SignalHandler:
             storage_engine = RocksdbStorage(self.test_root_dir)
         elif self.storage == "eloqdss-rocksdb-cloud-s3":
             storage_engine = EloqDssRocksdbCloudS3Storage(self.test_root_dir)
-        elif self.storage == "eloqdss-eloqstore":
-            storage_engine = EloqDssEloqStoreStorage(self.test_root_dir)
+        elif self.storage == "eloqdss-eloqstore-local":
+            storage_engine = EloqDssEloqStoreLocalStorage(self.test_root_dir)
+        elif self.storage == "eloqdss-eloqstore-cloud":
+            storage_engine = EloqDssEloqStoreCloudStorage(self.test_root_dir)
 
         storage_engine.clean_up()
 
@@ -287,8 +296,10 @@ def test_prep(case: unittest.TestCase, test_root_dir, test_file_name, num_nodes)
         storage_engine = RocksdbStorage(test_root_dir)
     elif args.storage == "eloqdss-rocksdb-cloud-s3":
         storage_engine = EloqDssRocksdbCloudS3Storage(test_root_dir)
-    elif args.storage == "eloqdss-eloqstore":
-        storage_engine = EloqDssEloqStoreStorage(test_root_dir)
+    elif args.storage == "eloqdss-eloqstore-local":
+        storage_engine = EloqDssEloqStoreLocalStorage(test_root_dir)
+    elif args.storage == "eloqdss-eloqstore-cloud":
+        storage_engine = EloqDssEloqStoreCloudStorage(test_root_dir)
     case.storage_engine = storage_engine
     handler = SignalHandler(test_root_dir, args.storage, case.dbtype)
     signal.signal(signal.SIGINT, handler.sigint_handler)
@@ -311,7 +322,8 @@ def test_run(case: unittest.TestCase, test_root_dir, need_start_eloqdss_server =
 
         requires_standalone = (
             (case.storage == KVStore.EloqDssRocksdbCloudS3 and not use_inprocess_eloqdss)
-            or case.storage == KVStore.EloqDssEloqStore
+            or case.storage == KVStore.EloqDssEloqStoreLocal
+            or case.storage == KVStore.EloqDssEloqStoreCloud
         )
 
         if requires_standalone and need_start_eloqdss_server:
