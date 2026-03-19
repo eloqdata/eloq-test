@@ -38,6 +38,7 @@ class StandbyTest(unittest.TestCase):
 
     @timeout_decorator.timeout(5 * 60)
     def setUp(self) -> None:
+        logging.info(f"setup test case {self._testMethodName}")
         # close connections and stop cluster (no clean)
         cleanup_common(self)
         # clean storage

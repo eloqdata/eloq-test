@@ -598,7 +598,7 @@ if __name__ == "__main__":
     
     # Check if the storage engine is type of EloqDssRocksdbCloudS3
     if LogArchiveTest.storage != KVStore.EloqDssRocksdbCloudS3:
-        logging.error("This test is only for storage eloqdss-rocksdb-cloud-s3.")
-        exit(1)
+        logging.info("This test is only for storage eloqdss-rocksdb-cloud-s3.")
+        sys.exit()
     
     test_run(LogArchiveTest, test_root_dir, need_start_eloqdss_server=False)

@@ -301,12 +301,14 @@ def test_prep(case: unittest.TestCase, test_root_dir, test_file_name, num_nodes)
     elif args.storage == "eloqdss-eloqstore-cloud":
         storage_engine = EloqDssEloqStoreCloudStorage(test_root_dir)
     case.storage_engine = storage_engine
+    logging.info(f"test_prep: Set storage_engine on {case}: {storage_engine}")
     handler = SignalHandler(test_root_dir, args.storage, case.dbtype)
     signal.signal(signal.SIGINT, handler.sigint_handler)
     set_data(case)
 
 
 def test_run(case: unittest.TestCase, test_root_dir, need_start_eloqdss_server = True):
+    logging.info(f"test_run: case.storage_engine = {case.storage_engine}")
     try:
         # start an external EloqDss-server only when required
         case.external_eloqdss_ip_port = None
@@ -331,6 +333,7 @@ def test_run(case: unittest.TestCase, test_root_dir, need_start_eloqdss_server =
             case.external_eloqdss_ip_port = "127.0.0.1:9100"
 
         need_bootstrap = case.bootstrap == "true"
+        logging.info(f"test_run: need_bootstrap = {need_bootstrap}, case.bootstrap = {case.bootstrap}")
         # bootstrap database
         if need_bootstrap:
             check_proc_clean(case.dbtype)
@@ -343,37 +346,31 @@ def test_run(case: unittest.TestCase, test_root_dir, need_start_eloqdss_server =
                 case.eloqdss_instance.start()
                 case.eloqdss_instance.wait_connected()
 
-                # Only print and use setup_config members if setup_config exists
-                if hasattr(case, 'setup_config') and case.setup_config is not None:
-                    logging.info(f"ip_port_list: {case.setup_config.ip_port_list}")
-                    logging.info(f"standby_ip_port_list: {case.setup_config.standby_ip_port_list}")
-                    logging.info(f"voter_ip_port_list: {case.setup_config.voter_ip_port_list}")
-                    
-                    logging.info(f"use_inprocess_eloqdss: {use_inprocess_eloqdss}")
-                    bootstrap(
-                        case.install_path,
-                        case.num_nodes,
-                        test_root_dir,
-                        case.storage,
-                        case.dbtype,
-                        case.external_eloqdss_ip_port,
-                        case.setup_config.ip_port_list,
-                        case.setup_config.standby_ip_port_list,
-                        case.setup_config.voter_ip_port_list,
-                        use_inprocess_eloqdss=use_inprocess_eloqdss
-                    )
-                else:
-                    logging.info("setup_config is not available")
-                    logging.info(f"use_inprocess_eloqdss: {use_inprocess_eloqdss}")
-                    bootstrap(
-                        case.install_path,
-                        case.num_nodes,
-                        test_root_dir,
-                        case.storage,
-                        case.dbtype,
-                        case.external_eloqdss_ip_port,
-                        use_inprocess_eloqdss=use_inprocess_eloqdss
-                    )
+            setup_config = getattr(case, 'setup_config', None)
+            bootstrap_kwargs = {}
+            if setup_config is not None:
+                logging.info(f"ip_port_list: {setup_config.ip_port_list}")
+                logging.info(f"standby_ip_port_list: {setup_config.standby_ip_port_list}")
+                logging.info(f"voter_ip_port_list: {setup_config.voter_ip_port_list}")
+                bootstrap_kwargs = {
+                    "ip_port_list": setup_config.ip_port_list,
+                    "standby_ip_port_list": setup_config.standby_ip_port_list,
+                    "voter_ip_port_list": setup_config.voter_ip_port_list,
+                }
+            else:
+                logging.info("setup_config is not available")
+
+            logging.info(f"use_inprocess_eloqdss: {use_inprocess_eloqdss}")
+            bootstrap(
+                case.install_path,
+                case.num_nodes,
+                test_root_dir,
+                case.storage,
+                case.dbtype,
+                case.external_eloqdss_ip_port,
+                use_inprocess_eloqdss=use_inprocess_eloqdss,
+                **bootstrap_kwargs
+            )
 
         successful = True
         fail_fast = case.force == "false"
@@ -625,6 +622,18 @@ def cleanup_common(case: unittest.TestCase):
         logging.info(f"stopping external eloq-dss-server")
         case.eloqdss_instance.stop()
         case.eloqdss_instance.wait_until_crash()
+        case.eloqdss_instance.clean_up()
+    
+    # Clean up storage engine (including cloud storage)
+    logging.info(f"cleanup_common: checking storage_engine on case {case}")
+    logging.info(f"cleanup_common: hasattr(case, 'storage_engine') = {hasattr(case, 'storage_engine')}")
+    if hasattr(case, 'storage_engine'):
+        logging.info(f"cleanup_common: case.storage_engine = {case.storage_engine}")
+    if hasattr(case, 'storage_engine') and case.storage_engine:
+        logging.info("Cleaning up storage engine")
+        case.storage_engine.clean_up()
+    else:
+        logging.error("storage_engine not found or is None, cannot clean up")
 
 
 def parse_slice_sizes(data):

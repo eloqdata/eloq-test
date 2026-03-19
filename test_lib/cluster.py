@@ -231,6 +231,14 @@ def read_config(file_path, line_start, raise_error=True):
     return target_line.split("=")[1]
 
 
+def read_config_optional(file_path, line_start, default=None):
+    """Like read_config, but returns default instead of raising if the key is absent."""
+    try:
+        return read_config(file_path, line_start)
+    except RuntimeError:
+        return default
+
+
 class Storage(ABC):
     @abstractmethod
     def start(self):
@@ -589,6 +597,32 @@ class EloqDssEloqStoreCloudStorage(Storage):
         self.store_path = read_config(f"{test_root_dir}/storage.cnf", "eloqstore_data_path=")
         self.open_files_limit = read_config(f"{test_root_dir}/storage.cnf", "eloqstore_open_files_limit=")
         self.data_dir = f"{test_root_dir}/runtime/eloq_dss/{self.store_path}"
+        
+        # Read cloud storage configuration for cleanup
+        self.cloud_store_path = read_config_optional(f"{test_root_dir}/storage.cnf", "eloq_store_cloud_store_path=", default=None)
+        if self.cloud_store_path:
+            cloud_endpoint = read_config_optional(f"{test_root_dir}/storage.cnf", "eloq_store_cloud_endpoint=", default=None)
+            if cloud_endpoint:
+                if cloud_endpoint.find("http://") == 0:
+                    self.secure = False
+                    self.s3_endpoint = cloud_endpoint.lstrip("http://")
+                elif cloud_endpoint.find("https://") == 0:
+                    self.secure = True
+                    self.s3_endpoint = cloud_endpoint.lstrip("https://")
+                else:
+                    self.secure = False
+                    self.s3_endpoint = cloud_endpoint
+            else:
+                self.secure = False
+                self.s3_endpoint = None
+            
+            self.cloud_access_key = read_config_optional(f"{test_root_dir}/storage.cnf", "eloq_store_cloud_access_key=", default=None)
+            self.cloud_secret_key = read_config_optional(f"{test_root_dir}/storage.cnf", "eloq_store_cloud_secret_key=", default=None)
+            
+            # Parse bucket name and prefix from cloud_store_path (format: bucket-name/path)
+            path_parts = self.cloud_store_path.split('/', 1)
+            self.bucket_name = path_parts[0]
+            self.cloud_prefix = path_parts[1] if len(path_parts) > 1 else ""
 
         eloq_store_cloud_endpoint = read_config(
             f"{test_root_dir}/storage.cnf", "eloq_store_cloud_endpoint=")
@@ -629,6 +663,7 @@ class EloqDssEloqStoreCloudStorage(Storage):
                 f"EloqStore storage path is not empty before bootstrap")
 
     def clean_up(self):
+        logging.info("EloqDssEloqStoreStorage.clean_up() called")
         if self.bucket_name:
             if not self.client.bucket_exists(self.bucket_name):
                 logging.info(f"rocksdbcloud cleanup: s3 bucket {self.bucket_name} not exists")
@@ -639,9 +674,39 @@ class EloqDssEloqStoreCloudStorage(Storage):
             self.client.remove_bucket(self.bucket_name)
             logging.info(f"cloud bucket#{self.bucket_name} has been cleaned up.")
 
+        # Clean up local directory
+        logging.info(f"Checking local directory cleanup: data_dir={self.data_dir}")
         if os.path.exists(self.data_dir):
             logging.info(f"clean directory: {self.data_dir}")
             shutil.rmtree(self.data_dir)
+        
+        # Clean up cloud storage if configured
+        logging.info(f"Checking cloud storage cleanup: cloud_store_path={getattr(self, 'cloud_store_path', None)}, s3_endpoint={getattr(self, 's3_endpoint', None)}")
+        if hasattr(self, 'cloud_store_path') and self.cloud_store_path and self.s3_endpoint:
+            try:
+                logging.info(f"Attempting to clean up cloud storage: bucket={self.bucket_name}, prefix={self.cloud_prefix}")
+                client = minio.Minio(self.s3_endpoint,
+                                   access_key=self.cloud_access_key,
+                                   secret_key=self.cloud_secret_key,
+                                   secure=self.secure)
+                if client.bucket_exists(self.bucket_name):
+                    # Delete all objects under the cloud prefix
+                    objects_to_delete = list(client.list_objects(self.bucket_name, 
+                                                           prefix=self.cloud_prefix, 
+                                                           recursive=True))
+                    logging.info(f"Found {len(objects_to_delete)} objects to delete in cloud storage")
+                    for obj in objects_to_delete:
+                        logging.info(f"Removing cloud object: {obj.object_name}")
+                        client.remove_object(self.bucket_name, obj.object_name)
+                    logging.info(f"Cleaned up eloqstore cloud storage: {self.bucket_name}/{self.cloud_prefix}")
+                else:
+                    logging.info(f"eloqstore cloud bucket does not exist: {self.bucket_name}")
+            except Exception as e:
+                logging.error(f"Error cleaning up eloqstore cloud storage: {e}")
+                import traceback
+                logging.error(traceback.format_exc())
+        else:
+            logging.info("Cloud storage cleanup skipped: not configured")
 
     def clean_up_node(self, node_id: int):
         node_data_path = os.path.join(self.data_dir, f"ds_{node_id}")
@@ -742,6 +807,9 @@ def bootstrap(install_path, num_nodes, test_root_dir, store: KVStore, dbtype: DB
                         extra_cmd_config += f" --eloq_store_cloud_endpoint={eloq_store_cloud_endpoint}"
                         extra_cmd_config += f" --eloq_store_cloud_access_key={eloq_store_cloud_access_key}"
                         extra_cmd_config += f" --eloq_store_cloud_secret_key={eloq_store_cloud_secret_key}"
+                    eloq_store_pages_per_file_shift = read_config_optional(config0_path, "eloqstore_pages_per_file_shift=")
+                    if eloq_store_pages_per_file_shift:
+                        extra_cmd_config += f" --eloq_store_pages_per_file_shift={eloq_store_pages_per_file_shift}"
             elif external_eloqdss_ip_port:
                 extra_cmd_config += f" --eloq_dss_peer_node={external_eloqdss_ip_port}"
 
@@ -935,7 +1003,7 @@ rocksdb_cloud_purger_periodicity_secs={read_config(config_path, "rocksdb_cloud_p
             store_cfg += f"eloq_dss_peer_node={external_eloqdss_ip_port}"
             store_cfg += "\n"
         else:
-            # these are used by txlog-with-rocksdb_cloud``
+            # these are used by txlog-with-rocksdb_cloud
             store_cfg += """
 aws_access_key_id={read_config(config_path, "aws_access_key_id=")}
 aws_secret_key={read_config(config_path, "aws_secret_key=")}
@@ -960,6 +1028,9 @@ eloq_store_cloud_access_key={eloq_store_cloud_access_key}
 eloq_store_cloud_secret_key={eloq_store_cloud_secret_key}
 eloq_store_cloud_store_path={eloq_store_cloud_store_path}
 """
+            pages_per_file_shift = read_config_optional(config_path, "eloqstore_pages_per_file_shift=")
+            if pages_per_file_shift:
+                store_cfg += f"eloq_store_pages_per_file_shift={pages_per_file_shift}\n"
     else:
         print("Unsupport kvstore type: ", store)
         assert False
@@ -1216,6 +1287,9 @@ eloq_store_cloud_access_key={eloq_store_cloud_access_key}
 eloq_store_cloud_secret_key={eloq_store_cloud_secret_key}
 eloq_store_cloud_store_path={eloq_store_cloud_store_path}
 """
+                pages_per_file_shift = read_config_optional(config_path, "eloqstore_pages_per_file_shift=")
+                if pages_per_file_shift:
+                    store_cfg += f"eloq_store_pages_per_file_shift={pages_per_file_shift}\n"
         else:
             print(f"Unsupport kvstore type: ", store)
             assert False
@@ -1336,7 +1410,7 @@ def build_eloqstore_config(test_root_dir, runtime_dir, store: KVStore):
 # eloqstore
 eloq_store_buffer_pool_size={buffer_pool_size}
 eloq_store_worker_num={worker_num}
-eloq_store_data_path={runtime_dir}/eloqdss_server/{data_path}
+eloq_store_data_path_list={runtime_dir}/eloq_dss/{data_path}
 eloq_store_open_files_limit={open_files_limit}
 eloq_store_pages_per_file_shift=4
 """
@@ -1346,6 +1420,25 @@ eloq_store_cloud_access_key={read_config(config_path, "eloq_store_cloud_access_k
 eloq_store_cloud_secret_key={read_config(config_path, "eloq_store_cloud_secret_key=")}
 eloq_store_cloud_store_path={read_config(config_path, "eloq_store_cloud_store_path=")}
 """
+    pages_per_file_shift = read_config_optional(config_path, "eloqstore_pages_per_file_shift=")
+    if pages_per_file_shift:
+        additional_config += f"eloq_store_pages_per_file_shift={pages_per_file_shift}\n"
+    # Append cloud EloqStore settings if present in storage.cnf
+    cloud_store_path = read_config_optional(config_path, "eloq_store_cloud_store_path=")
+    if cloud_store_path:
+        additional_config += f"eloq_store_cloud_store_path={cloud_store_path}\n"
+        cloud_provider = read_config_optional(config_path, "eloq_store_cloud_provider=")
+        if cloud_provider:
+            additional_config += f"eloq_store_cloud_provider={cloud_provider}\n"
+        cloud_endpoint = read_config_optional(config_path, "eloq_store_cloud_endpoint=")
+        if cloud_endpoint:
+            additional_config += f"eloq_store_cloud_endpoint={cloud_endpoint}\n"
+        cloud_access_key = read_config_optional(config_path, "eloq_store_cloud_access_key=")
+        if cloud_access_key:
+            additional_config += f"eloq_store_cloud_access_key={cloud_access_key}\n"
+        cloud_secret_key = read_config_optional(config_path, "eloq_store_cloud_secret_key=")
+        if cloud_secret_key:
+            additional_config += f"eloq_store_cloud_secret_key={cloud_secret_key}\n"
     with open(new_config_path, "w") as f:
         f.write(base_config + additional_config)
 
@@ -2194,7 +2287,7 @@ class EloqDssInstance:
                  store: KVStore = None):
         self.install_path = install_path
         self.test_root_dir = test_root_dir
-        self.runtime_dir = f"{test_root_dir}/runtime/eloqdss_server"
+        self.runtime_dir = f"{test_root_dir}/runtime/eloq_dss"
         if not os.path.exists(self.runtime_dir):
             os.makedirs(self.runtime_dir)
 

@@ -13,7 +13,7 @@ event_dispatcher_num=1
 txlog_rocksdb_cloud_bucket_prefix=eloq-
 txlog_rocksdb_cloud_bucket_name=test
 txlog_rocksdb_cloud_object_path=txlog
-txlog_rocksdb_cloud_s3_endpoint_url=http://127.0.0.1:9900
+txlog_rocksdb_cloud_s3_endpoint_url=http://192.168.122.21:9000
 
 [cluster]
 ip_port_list=127.0.0.1:7479,127.0.0.1:7579,127.0.0.1:7679
@@ -28,7 +28,7 @@ aws_secret_key=minioadmin
 rocksdb_cloud_bucket_prefix=eloq-
 rocksdb_cloud_bucket_name=test
 rocksdb_cloud_object_path=dss
-rocksdb_cloud_s3_endpoint_url=http://127.0.0.1:9900
+rocksdb_cloud_s3_endpoint_url=http://192.168.122.21:9000
 # eloqstore
 eloqstore_worker_num=2
 eloqstore_data_path=eloqstore_data
@@ -39,3 +39,4 @@ eloq_store_cloud_endpoint=http://127.0.0.1:9900
 eloq_store_cloud_access_key=minioadmin
 eloq_store_cloud_secret_key=minioadmin
 eloq_store_cloud_store_path=eloq-test-eloqstore
+eloqstore_pages_per_file_shift=2
