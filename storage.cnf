@@ -35,4 +35,4 @@ eloq_store_cloud_endpoint=http://192.168.122.21:9000
 eloq_store_cloud_access_key=minioadmin
 eloq_store_cloud_secret_key=minioadmin
 eloq_store_cloud_store_path=eloq-test-eloqstore
-eloqstore_pages_per_file_shift=2
+eloqstore_pages_per_file_shift=4
