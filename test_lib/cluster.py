@@ -1414,18 +1414,13 @@ eloq_store_data_path_list={runtime_dir}/eloq_dss/{data_path}
 eloq_store_open_files_limit={open_files_limit}
 eloq_store_pages_per_file_shift=4
 """
-    if is_eloqstore_cloud(store):
-        additional_config += f"""eloq_store_cloud_endpoint={read_config(config_path, "eloq_store_cloud_endpoint=")}
-eloq_store_cloud_access_key={read_config(config_path, "eloq_store_cloud_access_key=")}
-eloq_store_cloud_secret_key={read_config(config_path, "eloq_store_cloud_secret_key=")}
-eloq_store_cloud_store_path={read_config(config_path, "eloq_store_cloud_store_path=")}
-"""
     pages_per_file_shift = read_config_optional(config_path, "eloqstore_pages_per_file_shift=")
     if pages_per_file_shift:
         additional_config += f"eloq_store_pages_per_file_shift={pages_per_file_shift}\n"
+
     # Append cloud EloqStore settings if present in storage.cnf
-    cloud_store_path = read_config_optional(config_path, "eloq_store_cloud_store_path=")
-    if cloud_store_path:
+    if is_eloqstore_cloud(store):
+        cloud_store_path = read_config_optional(config_path, "eloq_store_cloud_store_path=")
         additional_config += f"eloq_store_cloud_store_path={cloud_store_path}\n"
         cloud_provider = read_config_optional(config_path, "eloq_store_cloud_provider=")
         if cloud_provider:
