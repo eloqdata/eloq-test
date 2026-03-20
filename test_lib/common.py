@@ -471,7 +471,7 @@ def setup_common(case: unittest.TestCase, test_root_dir,
         case.cluster.start_cluster()
 
         # Get the connection
-        case.conn = case.cluster.get_connection(1, 20)
+        case.conn = case.cluster.get_connection(1, 60)
 
         # Get connections
         case.connections = {}
