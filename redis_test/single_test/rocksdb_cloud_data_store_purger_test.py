@@ -295,6 +295,7 @@ if __name__ == "__main__":
     test_prep(RocksDBCloudDataStorePurgerTest, test_root_dir, file_name, num_nodes=1)
     # Check if the storage engine is type of EloqDssRocksdbCloudS3
     if RocksDBCloudDataStorePurgerTest.storage != KVStore.EloqDssRocksdbCloudS3:
-        logging.error("This test is only for storage eloqdss-rocksdb-cloud-s3.")
-        exit(1)
+        logging.info("Skip, this test is only for storage eloqdss-rocksdb-cloud-s3.")
+        sys.exit()
+
     test_run(RocksDBCloudDataStorePurgerTest, test_root_dir, need_start_eloqdss_server=False)

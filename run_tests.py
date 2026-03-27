@@ -15,7 +15,7 @@ IGNORE_ARGS = ["-h", "--bootstrap", "--method"]
 parsed_args = None
 
 
-def append_args(command, local_parser):
+def append_args(command, local_parser, bootstrap=False):
     local_dests = []
     for local_action in local_parser._actions:
         local_dests.append(local_action.dest)
@@ -27,7 +27,7 @@ def append_args(command, local_parser):
 
         if arg_value is not None:
             command += f"{arg_name} {arg_value} "
-    command += f"--bootstrap false"
+    command += f"--bootstrap {'true' if bootstrap else 'false'} "
     return command
 
 
@@ -36,17 +36,30 @@ def run_by_dir(directory):
     with open(os.path.join(directory, "enabled_tests.yaml"), "r") as file:
         config = yaml.safe_load(file)
         if "tests" in config and isinstance(config["tests"], list):
-            test_list = [
-                test_file
-                for test_file in config["tests"]
-                if not test_file.strip().startswith("#")
-            ]
+            test_list = []
+            for entry in config["tests"]:
+                if isinstance(entry, str):
+                    if entry.strip().startswith("#"):
+                        continue
+                    test_list.append((entry, False))
+                elif isinstance(entry, dict):
+                    name = entry.get("name")
+                    if not name:
+                        raise RuntimeError(
+                            "Invalid entry in enabled_tests.yaml: dict entry missing 'name' key."
+                        )
+                    bootstrap = entry.get("bootstrap", False)
+                    test_list.append((name, bootstrap))
+                else:
+                    raise RuntimeError(
+                        f"Invalid entry in enabled_tests.yaml: expected string or dict, got {type(entry).__name__}."
+                    )
         else:
             raise RuntimeError(
                 "Invalid enabled_tests.yaml. 'tests' key is missing or not a list."
             )
 
-    for filename in test_list:
+    for filename, bootstrap in test_list:
         file_path = os.path.join(directory, filename)
 
         if os.path.isdir(file_path):
@@ -54,7 +67,7 @@ def run_by_dir(directory):
 
         command = f"python3 {os.path.dirname(os.path.abspath(__file__))}/{directory}/{filename} "
 
-        command = append_args(command, BaseParser().parser)
+        command = append_args(command, BaseParser().parser, bootstrap)
         print(f"Running: {command}")  # To be informative
         subprocess.run(shlex.split(command),
                        check=parsed_args.force == "false")

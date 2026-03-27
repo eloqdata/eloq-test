@@ -15,7 +15,7 @@ class BranchingSnapshotTest(unittest.TestCase):
     def setUpClass(cls):
         test_root_dir = os.path.dirname(os.path.dirname(
             os.path.dirname(os.path.abspath(__file__))))
-        setup_common(cls, test_root_dir, txlog_service_list="127.0.0.1:9000", txlog_replica_num=1, enable_wal=False, enable_kv=True, eloq_dss_branch_name="development")
+        setup_common(cls, test_root_dir, txlog_service_list="127.0.0.1:9000", txlog_replica_num=1, enable_wal=False, enable_kv=True, eloq_dss_branch_name="main")
 
     def stop_all_nodes(self) -> None:
         for instance in self.cluster.database_instances.values():
@@ -80,8 +80,8 @@ class BranchingSnapshotTest(unittest.TestCase):
             "key9": "value9_dataset2"
         }
         self.api_base_url = "http://127.0.0.1:17480/CcRpcService"
-        self.snapshot_name = "test_snapshot"
-        self.new_branch_name = "test_branch"
+        self.snapshot_name = "test-snapshot"
+        self.new_branch_name = "test-branch"
 
     def insert_data_set(self, data_set, dataset_name):
         """Insert a dataset into eloqkv and verify insertion"""
@@ -113,14 +113,24 @@ class BranchingSnapshotTest(unittest.TestCase):
         """Create a snapshot using CreateBackup API"""
         logging.info(f"Creating snapshot: {snapshot_name}")
         
+        # Use the cloud store path as dest_path if configured.
+        # For cloud EloqStore (IsSharedStorage=true) the dest_path is not used
+        # (snapshot_manager returns before reaching it), but we pass the real
+        # value for correctness.  For local EloqStore (IsSharedStorage=false)
+        # an empty dest_path triggers the early-return path in snapshot_manager
+        # that skips the rsync step and returns the branch name directly.
+        dest_path = read_config_optional(
+            f"{self.test_root_dir}/storage.cnf",
+            "eloq_store_cloud_store_path=",
+            default=""
+        )
+
         # Call CreateBackup API
         create_backup_url = f"{self.api_base_url}/CreateBackup"
         create_payload = {
             "ng_id": 0,
             "backup_name": snapshot_name,
-            "dest_host": "localhost",
-            "dest_user": "me", 
-            "dest_path": "/empty"
+            "dest_path": dest_path
         }
         
         response = requests.post(create_backup_url, 
@@ -131,8 +141,8 @@ class BranchingSnapshotTest(unittest.TestCase):
         create_result = response.json()
         assert create_result["status"] == "Inited", f"Expected status 'Inited', got {create_result['status']}"
         
-        # Wait 5 seconds as specified
-        time.sleep(5)
+        # Wait 15 seconds as specified
+        time.sleep(15)
         
         # Call FetchBackup API to get the actual snapshot name
         fetch_backup_url = f"{self.api_base_url}/FetchBackup"
@@ -222,8 +232,8 @@ class BranchingSnapshotTest(unittest.TestCase):
     def test_branching_and_snapshot_flow(self):
         """Test the complete branching and snapshot flow"""
         try:
-            # Step 1: Start from a branch (development)
-            logging.info("=== Step 1: Starting from development branch ===")
+            # Step 1: Start from a branch (main)
+            logging.info("=== Step 1: Starting from main branch ===")
             self.wait_connections_ready() 
             # Insert data_set_0
             self.insert_data_set(self.data_set_0, "data_set_0")
@@ -242,7 +252,8 @@ class BranchingSnapshotTest(unittest.TestCase):
             self.wait_for_checkpoint(30)
 
             # step 2.5: Run purger command to clean up old cloud manifests
-            self.run_purger_command()
+            if self.storage == KVStore.EloqDssRocksdbCloudS3:
+                self.run_purger_command()
             
             # Shutdown
             self.stop_all_nodes()
@@ -258,9 +269,9 @@ class BranchingSnapshotTest(unittest.TestCase):
             # Shutdown
             self.stop_all_nodes()
             
-            # Step 4: Start from previous snapshot (development)
-            logging.info("=== Step 4: Starting from development branch again ===")
-            self.start_eloqkv_with_branch("development")
+            # Step 4: Start from previous snapshot (main)
+            logging.info("=== Step 4: Starting from main branch again ===")
+            self.start_eloqkv_with_branch("main")
             
             # Verify both data_set_0 and data_set_1 exist
             self.verify_data_set(self.data_set_0, "data_set_0", should_exist=True)
@@ -268,6 +279,7 @@ class BranchingSnapshotTest(unittest.TestCase):
             
             # Insert data_set_2
             self.insert_data_set(self.data_set_2, "data_set_2")
+            self.wait_for_checkpoint(30)
             
             # Step 5: Create a new branch
             logging.info("=== Step 5: Creating new branch %s ===" % self.new_branch_name)
@@ -277,7 +289,8 @@ class BranchingSnapshotTest(unittest.TestCase):
             self.wait_for_checkpoint(30)
 
             # step 5.5: Run purger command to clean up old cloud manifests
-            self.run_purger_command()
+            if self.storage == KVStore.EloqDssRocksdbCloudS3:
+                self.run_purger_command()
             
             # Shutdown
             self.stop_all_nodes()

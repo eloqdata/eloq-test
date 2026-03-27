@@ -3,4 +3,5 @@
 tests:
   - test_with_kv.py
   - test_with_wal_and_cass.py
-  - test_with_failover.py
+  - name: test_with_failover.py
+    bootstrap: true
