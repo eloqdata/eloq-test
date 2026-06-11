@@ -1750,6 +1750,7 @@ class DatabaseInstance:
         self.eloq_dss_branch_name = eloq_dss_branch_name
         self.store = store
         self.pid = -1
+        self.process = None
 
     # Warning: this function doesn't check the correctness
     # of inputs contentwise or formatwise, the user needs to make sure
@@ -1775,48 +1776,50 @@ class DatabaseInstance:
             f.writelines(config_lines)
 
     def start(self, run_purger=True):
-        # Write the shell to start mysqld
-        script = f"export LD_LIBRARY_PATH={self.install_path}/lib\n"
         log_path = f"{self.runtime_dir}/node{self.node_id}_log"
 
         if self.dbtype == DBType.Mariadb:
-            script += f"{self.install_path}/bin/mysqld --defaults-file={self.cnf_path}  &> {log_path}&"
+            command = [
+                f"{self.install_path}/bin/mysqld",
+                f"--defaults-file={self.cnf_path}",
+            ]
         elif self.dbtype == DBType.Redis:
-            eloqkv_cmd = f"{self.install_path}/bin/eloqkv --config={self.cnf_path} --cmd_read_catalog={self.cmd_read_catalog} --logtostderr=true"
+            command = [
+                f"{self.install_path}/bin/eloqkv",
+                f"--config={self.cnf_path}",
+                f"--cmd_read_catalog={self.cmd_read_catalog}",
+                "--logtostderr=true",
+            ]
             if self.store == KVStore.EloqDssRocksdbCloudS3:
-               run_purger_str = "true" if run_purger else "false"
-               eloqkv_cmd += f" --rocksdb_cloud_run_purger={run_purger_str} --rocksdb_cloud_purger_periodicity_secs=30"
+                run_purger_str = "true" if run_purger else "false"
+                command.extend([
+                    f"--rocksdb_cloud_run_purger={run_purger_str}",
+                    "--rocksdb_cloud_purger_periodicity_secs=30",
+                ])
             if self.eloq_dss_branch_name:
-                eloqkv_cmd += f" --eloq_dss_branch_name={self.eloq_dss_branch_name}"
-            script += f"{eloqkv_cmd} &>> {log_path} &"
+                command.append(
+                    f"--eloq_dss_branch_name={self.eloq_dss_branch_name}")
+        else:
+            raise RuntimeError(f"Unsupported dbtype: {self.dbtype}")
 
         self.log_path = log_path
-        shell_path = f"{self.install_path}/start_instance_{self.node_id}.sh"
-        with open(shell_path, "w") as shell_file:
-            shell_file.write(script)
-        subprocess.run(["bash", shell_path], cwd="..")
+        env = os.environ.copy()
+        env["LD_LIBRARY_PATH"] = f"{self.install_path}/lib"
+        with open(log_path, "a") as log_file:
+            self.process = subprocess.Popen(
+                command,
+                cwd="..",
+                env=env,
+                stdout=log_file,
+                stderr=subprocess.STDOUT,
+            )
+        self.pid = self.process.pid
 
         num_retry = 15
         time.sleep(1)
 
         while True:
-            try:
-                pid_command = ""
-                if self.dbtype == DBType.Mariadb:
-                    pid_command = f"pgrep -n -f '{self.install_path}/bin/mysqld --defaults-file={self.cnf_path}'"
-                elif self.dbtype == DBType.Redis:
-                    eloqkv_pattern = f"{self.install_path}/bin/eloqkv --config={self.cnf_path} --cmd_read_catalog={self.cmd_read_catalog} --logtostderr=true"
-                    if self.store == KVStore.EloqDssRocksdbCloudS3:
-                       run_purger_str = "true" if run_purger else "false"
-                       eloqkv_pattern += f" --rocksdb_cloud_run_purger={run_purger_str} --rocksdb_cloud_purger_periodicity_secs=30"
-                    if self.eloq_dss_branch_name:
-                        eloqkv_pattern += f" --eloq_dss_branch_name={self.eloq_dss_branch_name}"
-                    pid_command = f"pgrep -n -f '{eloqkv_pattern}'"
-
-                pid_output = subprocess.check_output(
-                    ["bash", "-c", pid_command])
-
-                self.pid = int(pid_output.strip())
+            if self.check_started():
                 logging.info(
                     (
                         f"Found the process of Server id: {self.node_id}. (Note this doesn't necessarily mean "
@@ -1824,15 +1827,14 @@ class DatabaseInstance:
                     )
                 )
                 return
-            except subprocess.CalledProcessError as e:
-                if num_retry == 0:
-                    raise RuntimeError(
-                        f"Failed to start Server, id: {self.node_id}")
-                logging.info(
-                    f"Server has not started, rechecking...{num_retry} retries left"
-                )
-                num_retry -= 1
-                time.sleep(1)
+            if num_retry == 0:
+                raise RuntimeError(
+                    f"Failed to start Server, id: {self.node_id}")
+            logging.info(
+                f"Server has not started, rechecking...{num_retry} retries left"
+            )
+            num_retry -= 1
+            time.sleep(1)
 
         """
         # If mysqld not started, try again
@@ -1877,7 +1879,9 @@ class DatabaseInstance:
     # Check if mysqld process exists
     def check_started(self):
         if not self.pid or self.pid <= 0:
-            return
+            return False
+        if self.process is not None and self.process.poll() is not None:
+            return False
         proc_name = ""
         if self.dbtype == DBType.Mariadb:
             proc_name = "mysqld"
@@ -1890,9 +1894,14 @@ class DatabaseInstance:
         #         started_num += 1
         # return started_num >= self.node_id
         if psutil.pid_exists(self.pid):
-            tmp_proc = psutil.Process(self.pid)
-            assert (tmp_proc.name() == proc_name)
-            return True
+            try:
+                tmp_proc = psutil.Process(self.pid)
+                if tmp_proc.status() == psutil.STATUS_ZOMBIE:
+                    return False
+                assert (tmp_proc.name() == proc_name)
+                return True
+            except psutil.NoSuchProcess:
+                return False
         else:
             return False
 
@@ -2075,20 +2084,24 @@ class DatabaseInstance:
                         f"Closed connection to Redis server id: {self.node_id}")
 
         # Kill server
-        if psutil.pid_exists(self.pid):
+        if self.check_started():
             logging.info(
                 f"Try to stop Node id {self.node_id}, its process id is {self.pid}"
             )
-            os.kill(self.pid, signal.SIGKILL)
+            if self.process is not None:
+                self.process.kill()
+            else:
+                os.kill(self.pid, signal.SIGKILL)
             self.wait_until_crash(try_kill=True)
         self.pid = -1
+        self.process = None
 
     def restart(self, run_purger=True):
         self.stop()
         # Make sure it's killed before we restart
         retry_num = 10
         while True:
-            if not psutil.pid_exists(self.pid):
+            if not self.check_started():
                 break
             retry_num -= 1
             if retry_num <= 0:
@@ -2103,7 +2116,13 @@ class DatabaseInstance:
         timeout = 300
         left = timeout
         while True:
-            if not psutil.pid_exists(self.pid):
+            if self.process is not None and self.process.poll() is not None:
+                self.process.wait()
+                logging.info(
+                    f"Used about {timeout-left}s to find Node id {self.node_id} crashes"
+                )
+                break
+            if not self.check_started():
                 logging.info(
                     f"Used about {timeout-left}s to find Node id {self.node_id} crashes"
                 )
@@ -2113,7 +2132,10 @@ class DatabaseInstance:
                     f"Node {self.node_id} is still running after {timeout-left}, try to kill the process {self.pid}"
                 )
                 try:
-                    os.kill(self.pid, signal.SIGKILL)
+                    if self.process is not None:
+                        self.process.kill()
+                    else:
+                        os.kill(self.pid, signal.SIGKILL)
                 except Exception as e:
                     logging.info(f"Failed to kill process {self.node_id}, {e}")
 
