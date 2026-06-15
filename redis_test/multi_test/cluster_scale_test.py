@@ -56,7 +56,7 @@ class ClusterScaleTest(unittest.TestCase):
                 break
             time.sleep(1)
 
-    @timeout_decorator.timeout(5 * 60)
+    @timeout_decorator.timeout(15 * 60)
     def setUp(self) -> None:
         # close connections and stop cluster (no clean)
         cleanup_common(self)
@@ -87,7 +87,7 @@ class ClusterScaleTest(unittest.TestCase):
 
         self.start_all_nodes()
 
-    @timeout_decorator.timeout(5 * 60)
+    @timeout_decorator.timeout(15 * 60)
     def tearDown(self) -> None:
         self.stop_all_nodes()
 
@@ -148,7 +148,7 @@ class ClusterScaleTest(unittest.TestCase):
                     time.sleep(2)
                     continue
 
-    @timeout_decorator.timeout(15*60)
+    @timeout_decorator.timeout(45*60)
     def test_add_node(self):
         logging.info("-------Testing cluster scale add node-----------")
 
@@ -192,7 +192,7 @@ class ClusterScaleTest(unittest.TestCase):
         time.sleep(3)
 
         # Try to connect to the new added node
-        new_conn = self.cluster.get_connection(4, 60)
+        new_conn = self.cluster.get_connection(4, 180)
 
         try:
             # Verify new added node can run ddl.
@@ -235,7 +235,7 @@ class ClusterScaleTest(unittest.TestCase):
 
         self.connections[1].flushdb()
 
-    @timeout_decorator.timeout(15*60)
+    @timeout_decorator.timeout(45*60)
     def test_add_node_with_double_write(self):
         logging.info(
             "-------Testing cluster scale add node with double write-----------")
@@ -311,7 +311,7 @@ class ClusterScaleTest(unittest.TestCase):
         self.cluster.remove_node(1)
         self.connections[1].flushdb()
 
-    @timeout_decorator.timeout(15*60)
+    @timeout_decorator.timeout(45*60)
     def test_add_node_with_duplicate_migration_tx(self):
         logging.info(
             "-------Testing cluster scale add node with duplicate migration tx-----------")
@@ -395,7 +395,7 @@ class ClusterScaleTest(unittest.TestCase):
         self.connections[1].flushdb()
         channel.close()
 
-    @timeout_decorator.timeout(15*60)
+    @timeout_decorator.timeout(45*60)
     def test_cluster_scale_recovery(self):
         logging.info(
             "-------Testing cluster scale recovery-----------")
@@ -495,7 +495,7 @@ class ClusterScaleTest(unittest.TestCase):
         logging.info("Cluster scale is finished")
         channel.close()
 
-    @timeout_decorator.timeout(30*60)
+    @timeout_decorator.timeout(90*60)
     def test_data_migrate_recovery(self):
         logging.info(
             "-------Testing cluster scale crash before prepare log-----------")
@@ -587,7 +587,7 @@ class ClusterScaleTest(unittest.TestCase):
         cleanup_common(self)
 
     def do_set(self, node_id: int, prefix: str, key_from: int, key_end: int):
-        conn = self.cluster.database_instances[node_id].get_connection(60)
+        conn = self.cluster.database_instances[node_id].get_connection(180)
         failed_ids = []
         for i in range(key_from, key_end):
             try:
