@@ -2,7 +2,7 @@
 tx_ip=127.0.0.1
 eloqkv_port=7479
 tx_port=17479
-core_number=2
+core_number=1
 checkpointer_interval=86400
 node_memory_limit_mb=4000
 enable_data_store=true
