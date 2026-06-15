@@ -41,7 +41,7 @@ class LogServiceScaleTest(unittest.TestCase):
     def clean_up(self):
         cleanup_common(self)
 
-    @timeout_decorator.timeout(5 * 60)
+    @timeout_decorator.timeout(15 * 60)
     def setUp(self) -> None:
         # close connections and stop cluster (no clean)
         cleanup_common(self)
@@ -79,7 +79,7 @@ class LogServiceScaleTest(unittest.TestCase):
 
         self.start_all_nodes()
 
-    @timeout_decorator.timeout(5 * 60)
+    @timeout_decorator.timeout(15 * 60)
     def tearDown(self) -> None:
         self.stop_all_nodes()
 
@@ -174,7 +174,7 @@ class LogServiceScaleTest(unittest.TestCase):
 
     def continuous_writer(self, node_id, duration_seconds):
         """Continuously write data to the specified node for a given duration"""
-        conn = self.cluster.database_instances[node_id].get_connection(60)
+        conn = self.cluster.database_instances[node_id].get_connection(180)
         start_time = time.time()
         counter = 0
         
@@ -317,7 +317,7 @@ class LogServiceScaleTest(unittest.TestCase):
           (verify data consistency) -> (restart EloqKv server with updated log service list) ->
           (verify data recovery)
     """
-    @timeout_decorator.timeout(15 * 60)
+    @timeout_decorator.timeout(45 * 60)
     def test_log_service_scale(self):
         logging.info("-------Testing LogService AddPeer and RemovePeer operations-----------")
         

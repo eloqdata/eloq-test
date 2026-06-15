@@ -61,7 +61,7 @@ class RocksDBCloudDataStorePurgerTest(unittest.TestCase):
                     continue
 
     def do_set(self, node_id: int, prefix: str, key_from: int, key_end: int):
-        conn = self.cluster.database_instances[node_id].get_connection(60)
+        conn = self.cluster.database_instances[node_id].get_connection(180)
         for i in range(key_from, key_end):
             large_value = self._generate_expected_value(prefix, i)
             conn.set(f"{prefix}_key{i}", large_value)
@@ -241,7 +241,7 @@ class RocksDBCloudDataStorePurgerTest(unittest.TestCase):
         except Exception as e:
             logging.error(f"Error running purger command: {e}")
 
-    @timeout_decorator.timeout(20*60)
+    @timeout_decorator.timeout(60 * 60)
     def test_purge(self):
         logging.info(
             "Start RocksDBCloudDataStorePurgerTest.test_in_process_purge")

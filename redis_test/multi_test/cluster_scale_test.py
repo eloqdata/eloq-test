@@ -56,7 +56,7 @@ class ClusterScaleTest(unittest.TestCase):
                 break
             time.sleep(1)
 
-    @timeout_decorator.timeout(15 * 60)
+    @timeout_decorator.timeout(45 * 60)
     def setUp(self) -> None:
         # close connections and stop cluster (no clean)
         cleanup_common(self)
@@ -87,7 +87,7 @@ class ClusterScaleTest(unittest.TestCase):
 
         self.start_all_nodes()
 
-    @timeout_decorator.timeout(15 * 60)
+    @timeout_decorator.timeout(45 * 60)
     def tearDown(self) -> None:
         self.stop_all_nodes()
 

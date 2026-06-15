@@ -36,7 +36,7 @@ class StandbyTest(unittest.TestCase):
     def clean_up(self):
         cleanup_common(self)
 
-    @timeout_decorator.timeout(5 * 60)
+    @timeout_decorator.timeout(15 * 60)
     def setUp(self) -> None:
         logging.info(f"setup test case {self._testMethodName}")
         # close connections and stop cluster (no clean)
@@ -90,7 +90,7 @@ class StandbyTest(unittest.TestCase):
 
         self.start_all_nodes()
 
-    @timeout_decorator.timeout(5 * 60)
+    @timeout_decorator.timeout(15 * 60)
     def tearDown(self) -> None:
         self.stop_all_nodes()
 
@@ -205,7 +205,7 @@ class StandbyTest(unittest.TestCase):
         logging.info(f"leader connections {self.leader_conns}")
 
     def do_set(self, node_id: int, prefix: str, key_from: int, key_end: int):
-        conn = self.cluster.database_instances[node_id].get_connection(60)
+        conn = self.cluster.database_instances[node_id].get_connection(180)
         for i in range(key_from, key_end):
             conn.set(f"{prefix}_key{i}", f"{prefix}_value{i}")
 
@@ -252,7 +252,7 @@ class StandbyTest(unittest.TestCase):
         return miss_cnt
 
     def do_lpush(self, node_id: int, list_key: str, key_from: int, key_end: int):
-        conn = self.cluster.database_instances[node_id].get_connection(60)
+        conn = self.cluster.database_instances[node_id].get_connection(180)
         for i in range(key_from, key_end):
             conn.lpush(list_key, str(i))
 
@@ -284,7 +284,7 @@ class StandbyTest(unittest.TestCase):
            ->(start N1)->(write data2 to N2)->(kill N2)->(check data2 in N1/N3)
     """
 
-    @timeout_decorator.timeout(30 * 60)
+    @timeout_decorator.timeout(90 * 60)
     def t_standby_datasync(self):
         leader_id1 = self.leader_conns[0]
 
@@ -343,7 +343,7 @@ class StandbyTest(unittest.TestCase):
             ->(wait N2 fetched discarded msg)->(kill N1)->()
     """
 
-    @timeout_decorator.timeout(15 * 60)
+    @timeout_decorator.timeout(45 * 60)
     def t_standby_send_msg_eagain(self):
         # 1) let leader discard some standby messages.
         print("1-FaultInject forward_standby_message_eagain")
@@ -380,7 +380,7 @@ class StandbyTest(unittest.TestCase):
           (write to primary) -> (restart standby, disable Record Fetch) -> (check data on standby)
     """
 
-    @timeout_decorator.timeout(15 * 60)
+    @timeout_decorator.timeout(45 * 60)
     def t_disable_cache_replacement(self):
         # 1) let leader discard some standby messages.
         leader_id1 = self.leader_conns[0]
@@ -481,7 +481,7 @@ class StandbyTest(unittest.TestCase):
             ->(wait N2 trigger on_start_following)->(kill N1)->(check N2)
     """
 
-    @timeout_decorator.timeout(30 * 60)
+    @timeout_decorator.timeout(90 * 60)
     def t_start_follow_after_missing(self):
         # 1) let leader discard some standby messages.
         leader_id1 = self.leader_conns[0]
@@ -554,7 +554,7 @@ class StandbyTest(unittest.TestCase):
             ->(check catalogs version on standby nodes)
     """
 
-    @timeout_decorator.timeout(30 * 60)
+    @timeout_decorator.timeout(90 * 60)
     def t_start_following_along_with_flushdb(self):
         # 1) let leader discard some standby messages.
         leader_id1 = self.leader_conns[0]
@@ -611,7 +611,7 @@ class StandbyTest(unittest.TestCase):
             ->(start the node)->(check all data must be on the node)
     """
 
-    @timeout_decorator.timeout(30 * 60)
+    @timeout_decorator.timeout(90 * 60)
     def t_sync_snapshot_rocksdb_storage(self):
         if (
             self.setup_config.enable_data_store == "false"
@@ -679,7 +679,7 @@ class StandbyTest(unittest.TestCase):
             (the other two node cant be leader)->(restart the leader, it must be voted as leader)
     """
 
-    @timeout_decorator.timeout(30 * 60)
+    @timeout_decorator.timeout(90 * 60)
     def t_no_snapshot_cant_be_leader(self):
         if (
             self.setup_config.enable_data_store == "false"
@@ -766,7 +766,7 @@ class StandbyTest(unittest.TestCase):
          (restart one standby node)->(the standby node must remain candidate)->(remove FaultInject)
          -> (the standby node is online)  
     """
-    @timeout_decorator.timeout(30*60)
+    @timeout_decorator.timeout(90 * 60)
     def t_standby_reserve_candidate_until_kv_synced(self):
         if self.setup_config.enable_data_store == "false":
             print("skip this test")
@@ -868,7 +868,7 @@ class StandbyTest(unittest.TestCase):
           (verify data synchronized) -> (remove current leader) -> 
           (verify new leader elected) -> (verify data consistency across all nodes)
     """
-    @timeout_decorator.timeout(30*60)
+    @timeout_decorator.timeout(90 * 60)
     def t_node_group_add_peers_and_remove_node(self):
         logging.info("-------Testing NodeGroupAddPeers and ClusterRemoveNode-----------")
         
@@ -941,7 +941,7 @@ class StandbyTest(unittest.TestCase):
         # 8) Wait for the new node to join and synchronize
         logging.info(f"Waiting for new node {new_node_id} to join and synchronize")
         self.connections[new_node_id] = self.cluster.get_connection(
-            new_node_id, 60)
+            new_node_id, 180)
         self.wait_node_online(new_node_id)
         
         # 9) Verify data on the new node

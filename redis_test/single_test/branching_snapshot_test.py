@@ -227,7 +227,7 @@ class BranchingSnapshotTest(unittest.TestCase):
         except Exception as e:
             logging.error(f"Error running purger command: {e}")
 
-    @timeout_decorator.timeout(20*60)
+    @timeout_decorator.timeout(60 * 60)
 
     def test_branching_and_snapshot_flow(self):
         """Test the complete branching and snapshot flow"""

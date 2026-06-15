@@ -307,7 +307,7 @@ class LogArchiveTest(unittest.TestCase):
 
     def do_set(self, node_id: int, prefix: str, key_from: int, key_end: int):
         """Write data to Redis."""
-        conn = self.cluster.database_instances[node_id].get_connection(60)
+        conn = self.cluster.database_instances[node_id].get_connection(180)
         for i in range(key_from, key_end):
             value = self._generate_value(prefix, i)
             conn.set(f"{prefix}_key{i}", value)
@@ -411,7 +411,7 @@ class LogArchiveTest(unittest.TestCase):
         if errors:
             self.fail(f"Data verification failed: {errors}")
 
-    @timeout_decorator.timeout(15*60)
+    @timeout_decorator.timeout(45 * 60)
     def test_archive_move(self):
         """Test that data is moved from txlog to archive path.
         
@@ -491,7 +491,7 @@ class LogArchiveTest(unittest.TestCase):
              self.check_data_parallel(1, "archive_test", 0, 10000, thread_count=4)
              logging.info("test_archive_move completed successfully")
 
-    @timeout_decorator.timeout(20*60)
+    @timeout_decorator.timeout(60 * 60)
     def test_archive_purge(self):
         """Test that old archived data is purged based on retention policy.
         

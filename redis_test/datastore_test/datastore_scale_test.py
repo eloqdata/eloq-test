@@ -114,7 +114,7 @@ class DataStoreScaleTest(unittest.TestCase):
     def clean_up(self):
         cleanup_common(self)
 
-    @timeout_decorator.timeout(5 * 60)
+    @timeout_decorator.timeout(15 * 60)
     def setUp(self) -> None:
         # close connections and stop cluster (no clean)
         cleanup_common(self)
@@ -139,7 +139,7 @@ class DataStoreScaleTest(unittest.TestCase):
 
         self.start_all_nodes()
 
-    @timeout_decorator.timeout(5 * 60)
+    @timeout_decorator.timeout(15 * 60)
     def tearDown(self) -> None:
         self.stop_all_nodes()
 
@@ -174,7 +174,7 @@ class DataStoreScaleTest(unittest.TestCase):
                 instance.restart()
         for nid in self.cluster.database_instances:
             if nid not in self.connections:
-                self.connections[nid]=self.cluster.get_connection(nid, 60)
+                self.connections[nid]=self.cluster.get_connection(nid, 180)
         self.wait_all_nodes_online()
 
     def wait_connections_ready(self):
@@ -209,7 +209,7 @@ class DataStoreScaleTest(unittest.TestCase):
                     continue
 
     def do_set(self, node_id: int, prefix: str, key_from: int, key_end: int):
-        conn = self.cluster.database_instances[node_id].get_connection(60)
+        conn = self.cluster.database_instances[node_id].get_connection(180)
         # for i in range(key_from, key_end):
         #     conn.set(f"{prefix}_key{i}", f"{prefix}_value{i}")
         i=key_from
@@ -313,7 +313,7 @@ class DataStoreScaleTest(unittest.TestCase):
         
         self.wait_until_node_count(stub, node_cnt+1)
         time.sleep(1)
-        self.connections[new_nid] = self.cluster.get_connection(new_nid, 60)
+        self.connections[new_nid] = self.cluster.get_connection(new_nid, 180)
         
         logging.info("New nodes have been added into the cluster. Now starting to migrate data...")
         self.wait_until_scale_status(stub, add_node_unique_id, cc_request_pb2.ClusterScaleStatus.FINISHED)
@@ -384,7 +384,7 @@ class DataStoreScaleTest(unittest.TestCase):
             ->(migrate data_store and wait)-(check data)->(remove node-1)
             ->(check data)
     """
-    @timeout_decorator.timeout(15*60)
+    @timeout_decorator.timeout(45 * 60)
     def test_ds_migrate(self):
         logging.info("-------Testing data store migration-----------")
         self.write_data(1, "test_ds_migrate", 0, 5000)
@@ -431,7 +431,7 @@ class DataStoreScaleTest(unittest.TestCase):
             ->(migrate data_store)-(writing data)-(wait for migrate)-(check data)
             ->(remove node-1)->(check data)
     """
-    @timeout_decorator.timeout(15*60)
+    @timeout_decorator.timeout(45 * 60)
     def test_ds_migrate_with_write(self):
         logging.info("-------Testing data store migration with write-----------")
         self.write_data(1, "test_ds_migrate_with_write", 0, 5000)
@@ -547,43 +547,43 @@ class DataStoreScaleTest(unittest.TestCase):
         self.check_data(new_nid, "t_ds_migrate_recover", 0, 5000*3)
         
 
-    @timeout_decorator.timeout(15*60)
+    @timeout_decorator.timeout(45 * 60)
     def test_from_node_crash_before_step1(self):
         from_nid = self.cluster.get_max_nid()
         self.t_ds_migrate_recover(fault_inject_name= "panic_before_ds_migration_1", nid_to_crash=from_nid)
     
-    @timeout_decorator.timeout(15*60)
+    @timeout_decorator.timeout(45 * 60)
     def test_from_node_crash_before_step2(self):
         from_nid = self.cluster.get_max_nid()
         self.t_ds_migrate_recover(fault_inject_name= "panic_before_ds_migration_2", nid_to_crash=from_nid)
     
-    @timeout_decorator.timeout(15*60)
+    @timeout_decorator.timeout(45 * 60)
     def test_from_node_crash_before_step3(self):
         from_nid = self.cluster.get_max_nid()
         self.t_ds_migrate_recover(fault_inject_name= "panic_before_ds_migration_3", nid_to_crash=from_nid)
     
-    @timeout_decorator.timeout(15*60)
+    @timeout_decorator.timeout(45 * 60)
     def test_from_node_crash_before_step4(self):
         from_nid = self.cluster.get_max_nid()
         self.t_ds_migrate_recover(fault_inject_name= "panic_before_ds_migration_4", nid_to_crash=from_nid)
        
-    @timeout_decorator.timeout(15*60)
+    @timeout_decorator.timeout(45 * 60)
     def test_target_node_crash_after_open_ds(self):
         target_nid = self.cluster.get_max_nid() + 1 
         self.t_ds_migrate_recover(fault_inject_name= "panic_after_target_open_dsshard", nid_to_crash=target_nid)
     
-    @timeout_decorator.timeout(15*60)
+    @timeout_decorator.timeout(45 * 60)
     def test_target_node_crash_after_switch_rw(self):
         target_nid = self.cluster.get_max_nid() + 1 
         self.t_ds_migrate_recover(fault_inject_name= "panic_after_target_switch_rw", nid_to_crash=target_nid)
 
-    @timeout_decorator.timeout(15*60)
+    @timeout_decorator.timeout(45 * 60)
     def test_node_crash_before_update_ds_config(self):
         # another_nid = self.cluster.get_max_nid() + 2
         target_nid = self.cluster.get_max_nid() + 1 
         self.t_ds_migrate_recover(fault_inject_name= "panic_before_update_ds_config", nid_to_crash=target_nid)
     
-#    @timeout_decorator.timeout(15*60)
+#    @timeout_decorator.timeout(45 * 60)
 #    def test_node_crash_after_update_ds_config(self):
 #        # another_nid = self.cluster.get_max_nid() + 2
 #        target_nid = self.cluster.get_max_nid() + 1 

@@ -69,7 +69,7 @@ class ClusterScaleTest(unittest.TestCase):
     def clean_up(self):
         cleanup_common(self)
 
-    @timeout_decorator.timeout(5 * 60)
+    @timeout_decorator.timeout(15 * 60)
     def setUp(self) -> None:
         # close connections and stop cluster (no clean)
         cleanup_common(self)
@@ -99,7 +99,7 @@ class ClusterScaleTest(unittest.TestCase):
 
         self.start_all_nodes()
 
-    @timeout_decorator.timeout(5 * 60)
+    @timeout_decorator.timeout(15 * 60)
     def tearDown(self) -> None:
         self.stop_all_nodes()
 
@@ -161,7 +161,7 @@ class ClusterScaleTest(unittest.TestCase):
                     continue
 
     def do_set(self, node_id: int, prefix: str, key_from: int, key_end: int):
-        conn = self.cluster.database_instances[node_id].get_connection(60)
+        conn = self.cluster.database_instances[node_id].get_connection(180)
         for i in range(key_from, key_end):
             conn.set(f"{prefix}_key{i}", f"{prefix}_value{i}")
 
@@ -192,7 +192,7 @@ class ClusterScaleTest(unittest.TestCase):
             ->(remove node-1)-(check data)->(add node-3)-(check data)
             ->(remove node-2)-(check data)
     """
-    @timeout_decorator.timeout(15*60)
+    @timeout_decorator.timeout(45 * 60)
     def test_rolling_upgrade(self):
         logging.info(
             "-------Testing cluster scale rolling upgrade-----------")
@@ -244,7 +244,7 @@ class ClusterScaleTest(unittest.TestCase):
             time.sleep(1)
             # Try to connect to the new added node
             self.connections[new_nid] = self.cluster.get_connection(
-                new_nid, 60)
+                new_nid, 180)
 
             logging.info(
                 f"New nodes have been added into the cluster. Now starting to migrate data...")

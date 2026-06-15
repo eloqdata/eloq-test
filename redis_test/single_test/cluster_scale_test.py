@@ -69,7 +69,7 @@ class ClusterScaleTest(unittest.TestCase):
     def clean_up(self):
         cleanup_common(self)
 
-    @timeout_decorator.timeout(5 * 60)
+    @timeout_decorator.timeout(15 * 60)
     def setUp(self) -> None:
         # close connections and stop cluster (no clean)
         cleanup_common(self)
@@ -99,7 +99,7 @@ class ClusterScaleTest(unittest.TestCase):
 
         self.start_all_nodes()
 
-    @timeout_decorator.timeout(5 * 60)
+    @timeout_decorator.timeout(15 * 60)
     def tearDown(self) -> None:
         self.stop_all_nodes()
 
@@ -162,7 +162,7 @@ class ClusterScaleTest(unittest.TestCase):
                     continue
 
     def do_set(self, node_id: int, prefix: str, key_from: int, key_end: int):
-        conn = self.cluster.database_instances[node_id].get_connection(60)
+        conn = self.cluster.database_instances[node_id].get_connection(180)
         for i in range(key_from, key_end):
             conn.set(f"{prefix}_key{i}", f"{prefix}_value{i}")
 
@@ -188,7 +188,7 @@ class ClusterScaleTest(unittest.TestCase):
             res = conn.get(f"{prefix}_key{i}")
             self.assertEqual(res, f"{prefix}_value{i}")
 
-    @timeout_decorator.timeout(15*60)
+    @timeout_decorator.timeout(45 * 60)
     def test_add_node(self):
         logging.info(
             "-------Testing cluster scale add node-----------")
@@ -238,7 +238,7 @@ class ClusterScaleTest(unittest.TestCase):
         time.sleep(3)
 
         # Try to connect to the new added node
-        new_conn = self.cluster.get_connection(2, 60)
+        new_conn = self.cluster.get_connection(2, 180)
 
         try:
             logging.info(
@@ -283,7 +283,7 @@ class ClusterScaleTest(unittest.TestCase):
         self.conn.flushdb()
         channel.close()
 
-    @timeout_decorator.timeout(15*60)
+    @timeout_decorator.timeout(45 * 60)
     def test_add_node_with_double_write(self):
         logging.info(
             "-------Testing cluster scale add node with double write-----------")

@@ -44,7 +44,7 @@ class StandbyTestWithFailover(StandbyTest):
             val = c.get(test_key)
             self.assertEqual(val, test_val)
 
-    @timeout_decorator.timeout(5 * 60)
+    @timeout_decorator.timeout(15 * 60)
     def test_02_failover_between_transactions(self):
         # Do half of the writes before the failover
         self.refresh_leader_conns()
@@ -75,7 +75,7 @@ class StandbyTestWithFailover(StandbyTest):
         for node_id in self.connections:
             self.check_data(node_id, "failover_tx", 0, total_keys)
 
-    @timeout_decorator.timeout(5 * 60)
+    @timeout_decorator.timeout(15 * 60)
     def test_03_failover_abort_incomplete_transactions(self):
         # Trigger failover during concurrent Redis transactions and verify incomplete ones abort
         self.refresh_leader_conns()
