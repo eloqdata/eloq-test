@@ -1586,7 +1586,10 @@ class MonoCluster:
         elif self.dbtype == DBType.Redis:
             build_redis_configs(self.test_root_dir, self.runtime_dir,
                                 self.num_nodes + 1, new_nodes, self.store,
-                                self.external_eloqdss_ip_port, self.enable_wal, self.enable_kv)
+                                self.external_eloqdss_ip_port, self.enable_wal, self.enable_kv,
+                                txlog_service_list=self.txlog_service_list,
+                                txlog_replica_num=self.txlog_group_replica_num,
+                                logserver_snapshot_interval=self.logserver_snapshot_interval)
 
         # copy data dirs for new nodes
 
@@ -1645,7 +1648,12 @@ class MonoCluster:
             eloq_ip_list = f"127.0.0.1:{server_port}"
             build_redis_config(self.test_root_dir, self.runtime_dir, self.store,
                                new_nid, server_port, eloq_ip_list, 
-                               external_eloqdss_ip_port=self.external_eloqdss_ip_port)
+                               external_eloqdss_ip_port=self.external_eloqdss_ip_port,
+                               enable_wal=self.enable_wal,
+                               enable_kv=self.enable_kv,
+                               txlog_service_list=self.txlog_service_list,
+                               txlog_group_replica_num=self.txlog_group_replica_num,
+                               logserver_snapshot_interval=self.logserver_snapshot_interval)
 
         # copy data dirs for new nodes
 

@@ -495,7 +495,9 @@ def setup_common(case: unittest.TestCase, test_root_dir,
             external_eloqdss_ip_port=case.external_eloqdss_ip_port,
             enable_wal=case.enable_wal,
             enable_kv=case.enable_kv,
-            archive_config=archive_config
+            archive_config=archive_config,
+            txlog_service_list=txlog_service_list,
+            txlog_group_replica_num=txlog_replica_num
         )
         case.cluster.start_cluster()
 
