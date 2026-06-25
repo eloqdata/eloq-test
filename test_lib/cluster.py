@@ -868,6 +868,60 @@ def check_proc_clean(dbtype: DBType):
                 f"Tring to start cluster while there are existing {proc_name}(s) running"
             )
 
+def is_pid_alive(pid):
+    if not pid or pid <= 0:
+        return False
+    try:
+        return psutil.pid_exists(pid) and psutil.Process(pid).status() != psutil.STATUS_ZOMBIE
+    except psutil.NoSuchProcess:
+        return False
+
+
+def process_env(install_path):
+    env = os.environ.copy()
+    env["LD_LIBRARY_PATH"] = f"{install_path}/lib"
+    return env
+
+
+def start_managed_process(command, log_path, install_path, log_mode="ab"):
+    log_file = open(log_path, log_mode)
+    try:
+        proc = subprocess.Popen(
+            command,
+            cwd="..",
+            stdout=log_file,
+            stderr=subprocess.STDOUT,
+            env=process_env(install_path),
+            start_new_session=True,
+        )
+    except Exception:
+        log_file.close()
+        raise
+    return proc, log_file
+
+
+def close_log_file(log_file):
+    if log_file is not None and not log_file.closed:
+        log_file.close()
+
+
+def kill_managed_process(proc, pid):
+    if proc is not None:
+        if proc.poll() is None:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            except OSError:
+                proc.kill()
+        return
+
+    if is_pid_alive(pid):
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+
 # ds_shards: all shard members in list, eg. [[node1-1, node1-2],[node2-1, node2-2, ...] ...]
 # ds_shards_status: status of shard in ds_shards, eg. ["read_write", "closed", ...]
 def build_dss_config(config_save_path:str, 
@@ -1750,6 +1804,8 @@ class DatabaseInstance:
         self.eloq_dss_branch_name = eloq_dss_branch_name
         self.store = store
         self.pid = -1
+        self.proc = None
+        self.log_file = None
 
     # Warning: this function doesn't check the correctness
     # of inputs contentwise or formatwise, the user needs to make sure
@@ -1775,104 +1831,58 @@ class DatabaseInstance:
             f.writelines(config_lines)
 
     def start(self, run_purger=True):
-        # Write the shell to start mysqld
-        script = f"export LD_LIBRARY_PATH={self.install_path}/lib\n"
-        log_path = f"{self.runtime_dir}/node{self.node_id}_log"
+        self.log_path = f"{self.runtime_dir}/node{self.node_id}_log"
 
         if self.dbtype == DBType.Mariadb:
-            script += f"{self.install_path}/bin/mysqld --defaults-file={self.cnf_path}  &> {log_path}&"
+            command = [
+                f"{self.install_path}/bin/mysqld",
+                f"--defaults-file={self.cnf_path}",
+            ]
+            log_mode = "wb"
         elif self.dbtype == DBType.Redis:
-            eloqkv_cmd = f"{self.install_path}/bin/eloqkv --config={self.cnf_path} --cmd_read_catalog={self.cmd_read_catalog} --logtostderr=true"
+            command = [
+                f"{self.install_path}/bin/eloqkv",
+                f"--config={self.cnf_path}",
+                f"--cmd_read_catalog={self.cmd_read_catalog}",
+                "--logtostderr=true",
+            ]
             if self.store == KVStore.EloqDssRocksdbCloudS3:
-               run_purger_str = "true" if run_purger else "false"
-               eloqkv_cmd += f" --rocksdb_cloud_run_purger={run_purger_str} --rocksdb_cloud_purger_periodicity_secs=30"
+                run_purger_str = "true" if run_purger else "false"
+                command.extend([
+                    f"--rocksdb_cloud_run_purger={run_purger_str}",
+                    "--rocksdb_cloud_purger_periodicity_secs=30",
+                ])
             if self.eloq_dss_branch_name:
-                eloqkv_cmd += f" --eloq_dss_branch_name={self.eloq_dss_branch_name}"
-            script += f"{eloqkv_cmd} &>> {log_path} &"
+                command.append(f"--eloq_dss_branch_name={self.eloq_dss_branch_name}")
+            log_mode = "ab"
+        else:
+            raise RuntimeError(f"Unsupported dbtype: {self.dbtype}")
 
-        self.log_path = log_path
-        shell_path = f"{self.install_path}/start_instance_{self.node_id}.sh"
-        with open(shell_path, "w") as shell_file:
-            shell_file.write(script)
-        subprocess.run(["bash", shell_path], cwd="..")
-
-        num_retry = 15
+        close_log_file(self.log_file)
+        self.proc, self.log_file = start_managed_process(
+            command,
+            self.log_path,
+            self.install_path,
+            log_mode,
+        )
+        self.pid = self.proc.pid
         time.sleep(1)
-
-        while True:
-            try:
-                pid_command = ""
-                if self.dbtype == DBType.Mariadb:
-                    pid_command = f"pgrep -n -f '{self.install_path}/bin/mysqld --defaults-file={self.cnf_path}'"
-                elif self.dbtype == DBType.Redis:
-                    eloqkv_pattern = f"{self.install_path}/bin/eloqkv --config={self.cnf_path} --cmd_read_catalog={self.cmd_read_catalog} --logtostderr=true"
-                    if self.store == KVStore.EloqDssRocksdbCloudS3:
-                       run_purger_str = "true" if run_purger else "false"
-                       eloqkv_pattern += f" --rocksdb_cloud_run_purger={run_purger_str} --rocksdb_cloud_purger_periodicity_secs=30"
-                    if self.eloq_dss_branch_name:
-                        eloqkv_pattern += f" --eloq_dss_branch_name={self.eloq_dss_branch_name}"
-                    pid_command = f"pgrep -n -f '{eloqkv_pattern}'"
-
-                pid_output = subprocess.check_output(
-                    ["bash", "-c", pid_command])
-
-                self.pid = int(pid_output.strip())
-                logging.info(
-                    (
-                        f"Found the process of Server id: {self.node_id}. (Note this doesn't necessarily mean "
-                        f"Server has been successfully started, please use the log ({self.log_path}) to determine success if you are debugging.)"
-                    )
-                )
-                return
-            except subprocess.CalledProcessError as e:
-                if num_retry == 0:
-                    raise RuntimeError(
-                        f"Failed to start Server, id: {self.node_id}")
-                logging.info(
-                    f"Server has not started, rechecking...{num_retry} retries left"
-                )
-                num_retry -= 1
-                time.sleep(1)
-
-        """
-        # If mysqld not started, try again
-        num_retry = 5
-        time.sleep(0.5)
-
-        while not self.check_started():
-            if num_retry == 0:
-                raise RuntimeError(
-                    f"Failed to start Server, id: {self.node_id}")
-            logging.info(
-                f"Server has not started, rechecking...{num_retry} retries left"
+        if self.proc.poll() is not None:
+            return_code = self.proc.wait()
+            close_log_file(self.log_file)
+            self.log_file = None
+            self.proc = None
+            self.pid = -1
+            raise RuntimeError(
+                f"Failed to start Server, id: {self.node_id}, exit code: {return_code}"
             )
-            num_retry -= 1
-            time.sleep(0.5)
+
         logging.info(
             (
                 f"Found the process of Server id: {self.node_id}. (Note this doesn't necessarily mean "
                 f"Server has been successfully started, please use the log ({self.log_path}) to determine success if you are debugging.)"
             )
         )
-
-        # Record the pid for teardown
-        try:
-            pid_command = ""
-            if self.dbtype == DBType.Mariadb:
-                pid_command = f"pgrep -f '{self.install_path}/bin/mysqld --defaults-file={self.cnf_path}'"
-            elif self.dbtype == DBType.Redis:
-                eloqkv_pattern = f"{self.install_path}/bin/eloqkv --config={self.cnf_path} --logtostderr=true"
-                if self.eloq_dss_branch_name:
-                    eloqkv_pattern += f" --eloq_dss_branch_name={self.eloq_dss_branch_name}"
-                pid_command = f"pgrep -f '{eloqkv_pattern}'"
-
-            pid_output = subprocess.check_output(["bash", "-c", pid_command])
-            self.pid = int(pid_output.strip())
-        except subprocess.CalledProcessError as e:
-            # If the command returns a non-zero exit status, it raises CalledProcessError
-            raise RuntimeError(
-                f"pgrep failed, exit. Node id: {self.node_id}") from e
-        """
 
     # Check if mysqld process exists
     def check_started(self):
@@ -1889,7 +1899,13 @@ class DatabaseInstance:
         #     if proc_name in proc.info["name"]:
         #         started_num += 1
         # return started_num >= self.node_id
-        if psutil.pid_exists(self.pid):
+        if self.proc is not None:
+            if self.proc.poll() is not None:
+                return False
+        elif not is_pid_alive(self.pid):
+            return False
+
+        if is_pid_alive(self.pid):
             tmp_proc = psutil.Process(self.pid)
             assert (tmp_proc.name() == proc_name)
             return True
@@ -2075,20 +2091,23 @@ class DatabaseInstance:
                         f"Closed connection to Redis server id: {self.node_id}")
 
         # Kill server
-        if psutil.pid_exists(self.pid):
+        if self.proc is not None or is_pid_alive(self.pid):
             logging.info(
                 f"Try to stop Node id {self.node_id}, its process id is {self.pid}"
             )
-            os.kill(self.pid, signal.SIGKILL)
+            kill_managed_process(self.proc, self.pid)
             self.wait_until_crash(try_kill=True)
-        self.pid = -1
+        else:
+            close_log_file(self.log_file)
+            self.log_file = None
+            self.pid = -1
 
     def restart(self, run_purger=True):
         self.stop()
         # Make sure it's killed before we restart
         retry_num = 10
         while True:
-            if not psutil.pid_exists(self.pid):
+            if not is_pid_alive(self.pid):
                 break
             retry_num -= 1
             if retry_num <= 0:
@@ -2103,17 +2122,32 @@ class DatabaseInstance:
         timeout = 300
         left = timeout
         while True:
-            if not psutil.pid_exists(self.pid):
+            if self.proc is not None:
+                if self.proc.poll() is not None:
+                    self.proc.wait()
+                    close_log_file(self.log_file)
+                    self.log_file = None
+                    self.proc = None
+                    self.pid = -1
+                    logging.info(
+                        f"Used about {timeout-left}s to find Node id {self.node_id} crashes"
+                    )
+                    break
+            elif not is_pid_alive(self.pid):
+                close_log_file(self.log_file)
+                self.log_file = None
+                self.pid = -1
                 logging.info(
                     f"Used about {timeout-left}s to find Node id {self.node_id} crashes"
                 )
                 break
-            elif try_kill:
+
+            if try_kill:
                 logging.info(
                     f"Node {self.node_id} is still running after {timeout-left}, try to kill the process {self.pid}"
                 )
                 try:
-                    os.kill(self.pid, signal.SIGKILL)
+                    kill_managed_process(self.proc, self.pid)
                 except Exception as e:
                     logging.info(f"Failed to kill process {self.node_id}, {e}")
 
@@ -2155,57 +2189,58 @@ class LogServiceInstance:
         self.node_id = node_id
         self.start_log_group_id = start_log_group_id
         self.log_group_replica_num = replica_num
+        self.pid = -1
+        self.proc = None
+        self.log_file = None
 
     def start(self):
-        # Write the shell to start mysqld
-        script = f"export LD_LIBRARY_PATH={self.install_path}/lib\n"
         self.log_path = f"{self.runtime_dir}/node{self.node_id}_log"
         self.storage_path = f"{self.runtime_dir}/data_{self.node_id}"
-        script_proc = f"{self.install_path}/bin/launch_sv --conf={self.node_ip_ports}"
-        script_proc += f" --node_id={self.node_id} --storage_path={self.storage_path}"
-        script_proc += f" --start_log_group_id={self.start_log_group_id }"
-        script_proc += f" --log_group_replica_num={self.log_group_replica_num}"
-        script_proc += f" --logtostderr=true"
-        script += script_proc
-        script += f" &>> {self.log_path} &"
-        shell_path = f"{self.install_path}/log_start_instance.sh"
-        with open(shell_path, "w") as shell_file:
-            shell_file.write(script)
-        subprocess.run(["bash", shell_path], cwd="..")
+        command = [
+            f"{self.install_path}/bin/launch_sv",
+            f"--conf={self.node_ip_ports}",
+            f"--node_id={self.node_id}",
+            f"--storage_path={self.storage_path}",
+            f"--start_log_group_id={self.start_log_group_id}",
+            f"--log_group_replica_num={self.log_group_replica_num}",
+            "--logtostderr=true",
+        ]
 
-        num_retry = 5
+        close_log_file(self.log_file)
+        self.proc, self.log_file = start_managed_process(
+            command,
+            self.log_path,
+            self.install_path,
+        )
+        self.pid = self.proc.pid
         time.sleep(1)
+        if self.proc.poll() is not None:
+            return_code = self.proc.wait()
+            close_log_file(self.log_file)
+            self.log_file = None
+            self.proc = None
+            self.pid = -1
+            raise RuntimeError(
+                f"Failed to start LogServer, id: {self.node_id}, exit code: {return_code}"
+            )
 
-        while True:
-            try:
-                pid_command = ""
-                pid_command = f"pgrep -n -f '{script_proc}'"
-
-                pid_output = subprocess.check_output(
-                    ["bash", "-c", pid_command])
-
-                self.pid = int(pid_output.strip())
-                logging.info(
-                    (
-                        f"Found the process of LogServer id: {self.node_id}. (Note this doesn't necessarily mean "
-                        f"Server has been successfully started, please use the log ({self.log_path}) to determine success if you are debugging.)"
-                    )
-                )
-                return
-            except subprocess.CalledProcessError as e:
-                if num_retry == 0:
-                    raise RuntimeError(
-                        f"Failed to start LogServer, id: {self.node_id}")
-                logging.info(
-                    f"LogServer has not started, rechecking...{num_retry} retries left"
-                )
-                num_retry -= 1
-                time.sleep(1)
+        logging.info(
+            (
+                f"Found the process of LogServer id: {self.node_id}. (Note this doesn't necessarily mean "
+                f"Server has been successfully started, please use the log ({self.log_path}) to determine success if you are debugging.)"
+            )
+        )
 
     # Check if logserver process exists
     def check_started(self):
         proc_name = "launch_sv"
-        if psutil.pid_exists(self.pid):
+        if self.proc is not None:
+            if self.proc.poll() is not None:
+                return False
+        elif not is_pid_alive(self.pid):
+            return False
+
+        if is_pid_alive(self.pid):
             tmp_proc = psutil.Process(self.pid)
             assert (tmp_proc.name() == proc_name)
             return True
@@ -2214,16 +2249,20 @@ class LogServiceInstance:
 
     def stop(self):
         # Kill server
-        if psutil.pid_exists(self.pid):
-            os.kill(self.pid, signal.SIGKILL)
-        self.pid = -1
+        if self.proc is not None or is_pid_alive(self.pid):
+            kill_managed_process(self.proc, self.pid)
+            self.wait_until_crash(try_kill=True)
+        else:
+            close_log_file(self.log_file)
+            self.log_file = None
+            self.pid = -1
 
     def restart(self):
         self.stop()
         # Make sure it's killed before we restart
         retry_num = 10
         while True:
-            if not psutil.pid_exists(self.pid):
+            if not is_pid_alive(self.pid):
                 break
             retry_num -= 1
             if retry_num <= 0:
@@ -2234,15 +2273,37 @@ class LogServiceInstance:
 
         self.start()
 
-    def wait_until_crash(self):
+    def wait_until_crash(self, try_kill=False):
         timeout = 300
         left = timeout
         while True:
-            if not psutil.pid_exists(self.pid):
+            if self.proc is not None:
+                if self.proc.poll() is not None:
+                    self.proc.wait()
+                    close_log_file(self.log_file)
+                    self.log_file = None
+                    self.proc = None
+                    self.pid = -1
+                    logging.info(
+                        f"Used about {timeout-left}s to find LogService Node id {self.node_id} crashes"
+                    )
+                    break
+            elif not is_pid_alive(self.pid):
+                close_log_file(self.log_file)
+                self.log_file = None
+                self.pid = -1
                 logging.info(
                     f"Used about {timeout-left}s to find LogService Node id {self.node_id} crashes"
                 )
                 break
+
+            if try_kill:
+                try:
+                    kill_managed_process(self.proc, self.pid)
+                except Exception as e:
+                    logging.info(
+                        f"Failed to kill LogService process {self.node_id}, {e}")
+
             left -= 1
             if left <= 0:
                 raise RuntimeError(
@@ -2287,6 +2348,8 @@ class EloqDssInstance:
             os.makedirs(self.runtime_dir)
 
         self.pid = -1
+        self.proc = None
+        self.log_file = None
 
         if is_eloqstore(store):
             self.config_file_path = build_eloqstore_config(test_root_dir, f"{test_root_dir}/runtime", store)
@@ -2294,52 +2357,50 @@ class EloqDssInstance:
             self.config_file_path = f"{test_root_dir}/bootstrap_cnf/eloqdss_server.cnf"
 
     def start(self):
-        # Write the shell to start mysqld
-        script = f"export LD_LIBRARY_PATH={self.install_path}/lib\n"
         self.log_path = f"{self.runtime_dir}/eloqdss_server.log"
         self.storage_path = f"{self.runtime_dir}/data"
-        script_proc = f"{self.install_path}/bin/dss_server --config={self.config_file_path}"
-        script_proc += f" --data_path={self.storage_path} --logtostderr=true"
-        script += script_proc
-        script += f" &>> {self.log_path} &"
-        shell_path = f"{self.install_path}/start_eloqdss_server.sh"
-        with open(shell_path, "w") as shell_file:
-            shell_file.write(script)
-        subprocess.run(["bash", shell_path], cwd="..")
+        command = [
+            f"{self.install_path}/bin/dss_server",
+            f"--config={self.config_file_path}",
+            f"--data_path={self.storage_path}",
+            "--logtostderr=true",
+        ]
 
-        num_retry = 5
+        close_log_file(self.log_file)
+        self.proc, self.log_file = start_managed_process(
+            command,
+            self.log_path,
+            self.install_path,
+        )
+        self.pid = self.proc.pid
         time.sleep(1)
+        if self.proc.poll() is not None:
+            return_code = self.proc.wait()
+            close_log_file(self.log_file)
+            self.log_file = None
+            self.proc = None
+            self.pid = -1
+            raise RuntimeError(
+                f"Failed to start EloqDssServer, exit code: {return_code}"
+            )
 
-        while True:
-            try:
-                pid_command = ""
-                pid_command = f"pgrep -n -f '{script_proc}'"
-
-                pid_output = subprocess.check_output(
-                    ["bash", "-c", pid_command])
-
-                self.pid = int(pid_output.strip())
-                logging.info(
-                    (
-                        f"Found the process of EloqDssServer(PID: {self.pid}). (Note this doesn't necessarily mean "
-                        f"Server has been successfully started, please use the log ({self.log_path}) to determine success if you are debugging.)"
-                    )
-                )
-                return
-            except subprocess.CalledProcessError as e:
-                if num_retry == 0:
-                    raise RuntimeError(
-                        f"Failed to start EloqDssServer.")
-                logging.info(
-                    f"EloqDssServer has not started, rechecking...{num_retry} retries left"
-                )
-                num_retry -= 1
-                time.sleep(1)
+        logging.info(
+            (
+                f"Found the process of EloqDssServer(PID: {self.pid}). (Note this doesn't necessarily mean "
+                f"Server has been successfully started, please use the log ({self.log_path}) to determine success if you are debugging.)"
+            )
+        )
 
     # Check if EloqDssServer process exists
     def check_started(self, wait_connect=True):
         proc_name = "dss_server"
-        if psutil.pid_exists(self.pid):
+        if self.proc is not None:
+            if self.proc.poll() is not None:
+                return False
+        elif not is_pid_alive(self.pid):
+            return False
+
+        if is_pid_alive(self.pid):
             tmp_proc = psutil.Process(self.pid)
             assert (tmp_proc.name() == proc_name)
         else:
@@ -2373,16 +2434,20 @@ class EloqDssInstance:
 
     def stop(self):
         # Kill server
-        if psutil.pid_exists(self.pid):
-            os.kill(self.pid, signal.SIGKILL)
-        self.pid = -1
+        if self.proc is not None or is_pid_alive(self.pid):
+            kill_managed_process(self.proc, self.pid)
+            self.wait_until_crash(try_kill=True)
+        else:
+            close_log_file(self.log_file)
+            self.log_file = None
+            self.pid = -1
 
     def restart(self):
         self.stop()
         # Make sure it's killed before we restart
         retry_num = 10
         while True:
-            if not psutil.pid_exists(self.pid):
+            if not is_pid_alive(self.pid):
                 break
             retry_num -= 1
             if retry_num <= 0:
@@ -2393,15 +2458,36 @@ class EloqDssInstance:
 
         self.start()
 
-    def wait_until_crash(self):
+    def wait_until_crash(self, try_kill=False):
         timeout = 300
         left = timeout
         while True:
-            if not psutil.pid_exists(self.pid):
+            if self.proc is not None:
+                if self.proc.poll() is not None:
+                    self.proc.wait()
+                    close_log_file(self.log_file)
+                    self.log_file = None
+                    self.proc = None
+                    self.pid = -1
+                    logging.info(
+                        f"Used about {timeout-left}s to find EloqDssServer crashes"
+                    )
+                    break
+            elif not is_pid_alive(self.pid):
+                close_log_file(self.log_file)
+                self.log_file = None
+                self.pid = -1
                 logging.info(
                     f"Used about {timeout-left}s to find EloqDssServer crashes"
                 )
                 break
+
+            if try_kill:
+                try:
+                    kill_managed_process(self.proc, self.pid)
+                except Exception as e:
+                    logging.info(f"Failed to kill EloqDssServer, {e}")
+
             left -= 1
             if left <= 0:
                 raise RuntimeError(
