@@ -33,5 +33,5 @@ rocksdb_cloud_s3_endpoint_url=http://127.0.0.1:9900
 eloqstore_worker_num=2
 eloqstore_data_path=eloqstore_data
 eloqstore_open_files_limit=1024
-eloqstore_buffer_pool_size=128MB
+eloqstore_buffer_pool_size=1MB
 eloq_store_pages_per_file_shift=4
