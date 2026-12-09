@@ -28,8 +28,12 @@ LOG_GROUP=lg0
 # The newest log file of the log service.
 LOGGER_LOG='$(ls -t ~/logs/log_service/*INFO* | head -1)'
 # braft's storage directory of the log group (holds log/, raft_meta/ and
-# snapshot/). Used only for the recovery report.
+# snapshot/). Used for the recovery report, and by ../disk_full as the
+# directory whose filesystem MODE=raft fills.
 RAFT_DIR=/data/log_service/raft/0
+# The log state's local RocksDB directory. Used only by ../disk_full
+# MODE=state.
+LOG_STATE_DIR=/data/log_service/rocksdb
 # braft_cli, for MODE=transfer.
 BRAFT_CLI=braft_cli
 

@@ -13,6 +13,7 @@ way: a test that should gate merges belongs in `redis_test/` or `mysql_test/`.
 | Directory | Engine | What it checks |
 |---|---|---|
 | [redis/crash](redis/crash/) | EloqKV | Every acknowledged write survives crashes of the log service: process kills, a hard reboot of all log nodes, and leadership changes (step-down, failed transfer, A -> B -> A). |
+| [redis/disk_full](redis/disk_full/) | EloqKV | When the log service's disk fills up, writes stop rather than being acknowledged without being stored, and every acknowledged write survives recovery. |
 | [mysql/split_crash](mysql/split_crash/) | EloqSQL | Every acknowledged row survives a crash while a range split and a checkpoint overlap. |
 
 ## Conventions
