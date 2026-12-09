@@ -16,3 +16,6 @@ my_env
 aws_sdk_*.log
 pyvenv
 eloq_purger_log
+# cluster_test: real cluster configs and run results stay local
+cluster_test/**/*.conf
+cluster_test/**/results/
