@@ -1,0 +1,70 @@
+# Cluster definition for crash_test.sh. Copy to crash.conf (not committed) and
+# edit. crash_test.sh sources it with bash on the control machine.
+
+# --- Nodes: ssh names, reachable without a password -------------------------
+# EloqKV compute nodes. Every one is killed at the crash.
+KV_NODES="kv1 kv2 kv3"
+# Exactly three log service nodes: one log group with three replicas. The
+# stepdown, transfer and bounce modes rely on there being three.
+LOG_NODES="log1 log2 log3"
+# The machine that runs crash_writer.py and crash_verify.py.
+CLIENT_NODE=client1
+# Extra ssh options, e.g. "-o ConnectTimeout=10".
+SSH_OPTS="-o ConnectTimeout=10"
+
+# --- Addresses and processes -------------------------------------------------
+# Where the client reaches EloqKV.
+KV_HOST=10.0.0.11
+KV_PORT=6379
+# Process names (pkill -x matches the first 15 characters).
+KV_PROC=eloqkv
+LOGGER_PROC=launch_sv
+# The log service's raft port; braft serves /raft_stat on it.
+RAFT_PORT=9000
+# Raft group name of the log group, for braft_cli in MODE=transfer.
+LOG_GROUP=lg0
+
+# --- Paths on the log nodes (evaluated there, so ~ and $(...) work) ---------
+# The newest log file of the log service.
+LOGGER_LOG='$(ls -t ~/logs/log_service/*INFO* | head -1)'
+# braft's storage directory of the log group (holds log/, raft_meta/ and
+# snapshot/). Used only for the recovery report.
+RAFT_DIR=/data/log_service/raft/0
+# braft_cli, for MODE=transfer.
+BRAFT_CLI=braft_cli
+
+# --- Workload ----------------------------------------------------------------
+WRITER_CONNS=64
+
+# --- Hooks: shell functions run on the control machine ----------------------
+# The cluster must run with no EloqKV checkpoint during a test run (for
+# example --checkpointer_interval=300): a checkpoint just before the crash
+# would cover almost everything and hide log-state bugs that lose older
+# items, because acknowledged writes would come back from the data store
+# instead of the log.
+
+# Start a fresh cluster: empty data store, empty logs, all nodes serving.
+cluster_fresh() {
+  echo "edit cluster_fresh in crash.conf" >&2; return 1
+}
+
+# Start EloqKV on every KV node on its existing data (after the crash). Return
+# only once the cluster serves requests.
+kv_start() {
+  echo "edit kv_start in crash.conf" >&2; return 1
+}
+
+# Start the log service on log node number $1 (1..3, in LOG_NODES order) on its
+# existing raft log and snapshot (MODE=kill and MODE=reboot).
+logger_start() {
+  echo "edit logger_start in crash.conf" >&2; return 1
+}
+
+# Optional: run on log node $1 after it rebooted (MODE=reboot), before the log
+# service starts, e.g. to mount the volume that holds the raft log.
+after_reboot() { :; }
+
+# Optional: extra load that keeps the log busy while the writer runs, started
+# before the crash and stopped after it.
+background_load_start() { :; }
+background_load_stop() { :; }

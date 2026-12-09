@@ -1,0 +1,40 @@
+# Cluster definition for split_crash_test.sh. Copy to split_crash.conf (not
+# committed) and edit. split_crash_test.sh sources it with bash on the control
+# machine, which also runs the Python writers (mysql-connector-python).
+
+# --- The single EloqSQL node -------------------------------------------------
+# ssh name, reachable without a password.
+SQL_NODE=sql1
+SSH_OPTS="-o ConnectTimeout=10"
+# Where the control machine reaches the server, and a user that may create
+# and drop the database splittest.
+SQL_HOST=10.0.0.11
+SQL_PORT=3306
+SQL_USER=root
+SQL_PASSWORD=
+# Server process name (pkill -x) and its error log on SQL_NODE.
+SERVER_PROC=mariadbd
+SERVER_ERR_LOG=/var/lib/eloqsql/mariadbd.err
+
+# --- Hooks: shell functions run on the control machine ----------------------
+# The server must run as a single node with one log replica, small ranges and
+# frequent checkpoints, so that range splits and checkpoint rounds overlap:
+#   range_max_size_mb = 16, txlog_group_replica_num = 1,
+#   checkpointer_interval = 1 (seconds)
+
+# Start a fresh single-node cluster (empty data, empty logs). Return once it
+# serves SQL.
+cluster_fresh() {
+  echo "edit cluster_fresh in split_crash.conf" >&2; return 1
+}
+
+# Stop the server, whatever state it is in (it was just killed).
+cluster_stop() {
+  echo "edit cluster_stop in split_crash.conf" >&2; return 1
+}
+
+# Start the server on its existing data (recovery replays the log). Return
+# once it serves SQL.
+cluster_start() {
+  echo "edit cluster_start in split_crash.conf" >&2; return 1
+}
